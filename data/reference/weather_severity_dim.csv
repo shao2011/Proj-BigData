@@ -1,0 +1,47 @@
+raw_condition,weather_group,hazard_level,adverse_flag
+Clear,Clear,1,0
+Fair,Clear,1,0
+Fair / Windy,Clear,2,0
+Partly Cloudy,Cloudy,1,0
+Mostly Cloudy,Cloudy,1,0
+Mostly Cloud,Cloudy,1,0
+Mostly Cloudy / Windy,Cloudy,2,0
+Partly Cloudy / Windy,Cloudy,2,0
+Cloudy,Cloudy,1,0
+Cloudy / Windy,Cloudy,2,0
+Overcast,Cloudy,1,0
+Scattered Clouds,Cloudy,1,0
+Light Rain,Rain,2,1
+Rain,Rain,3,1
+Heavy Rain,Rain,4,1
+Light Drizzle,Rain,2,1
+Drizzle,Rain,2,1
+Showers in the Vicinity,Rain,2,1
+Light Rain / Windy,Rain,3,1
+Rain / Windy,Rain,3,1
+Heavy Rain / Windy,Rain,4,1
+Light Freezing Rain,Snow_Ice,4,1
+Freezing Rain,Snow_Ice,4,1
+Light Freezing Drizzle,Snow_Ice,3,1
+Light Snow,Snow_Ice,3,1
+Snow,Snow_Ice,3,1
+Heavy Snow,Snow_Ice,4,1
+Blowing Snow,Snow_Ice,4,1
+Wintry Mix,Snow_Ice,3,1
+Sleet,Snow_Ice,4,1
+Ice Pellets,Snow_Ice,4,1
+Fog,Fog_Visibility,3,1
+Light Fog,Fog_Visibility,2,1
+Patches of Fog,Fog_Visibility,2,1
+Shallow Fog,Fog_Visibility,2,1
+Haze,Fog_Visibility,2,1
+Mist,Fog_Visibility,2,1
+Smoke,Fog_Visibility,3,1
+Thunderstorm,Storm_Wind,4,1
+T-Storm,Storm_Wind,4,1
+Heavy T-Storm,Storm_Wind,4,1
+Thunder in the Vicinity,Storm_Wind,3,1
+Thunder,Storm_Wind,3,1
+Blowing Dust,Storm_Wind,3,1
+Windy,Storm_Wind,2,1
+Unknown,Other,1,0

@@ -1,0 +1,52 @@
+state_code,state_name,region,division,population_2022,licensed_drivers_k,road_miles_k
+AL,Alabama,South,East South Central,5074296,4060,101.6
+AK,Alaska,West,Pacific,733583,535,17.5
+AZ,Arizona,West,Mountain,7359197,5730,66.7
+AR,Arkansas,South,West South Central,3045637,2270,102.5
+CA,California,West,Pacific,39029342,27210,175.8
+CO,Colorado,West,Mountain,5839926,4420,88.6
+CT,Connecticut,Northeast,New England,3626205,2630,21.5
+DE,Delaware,South,South Atlantic,1018396,845,6.6
+DC,District of Columbia,South,South Atlantic,671803,510,1.5
+FL,Florida,South,South Atlantic,22244823,16480,124.4
+GA,Georgia,South,South Atlantic,10912876,7750,128.4
+HI,Hawaii,West,Pacific,1440196,935,4.5
+ID,Idaho,West,Mountain,1939033,1380,53.4
+IL,Illinois,Midwest,East North Central,12582032,8540,146.1
+IN,Indiana,Midwest,East North Central,6833037,4690,97.4
+IA,Iowa,Midwest,West North Central,3200517,2320,114.8
+KS,Kansas,Midwest,West North Central,2937150,2100,140.4
+KY,Kentucky,South,East South Central,4512310,3080,80.0
+LA,Louisiana,South,West South Central,4590241,3420,61.8
+ME,Maine,Northeast,New England,1385340,1065,22.8
+MD,Maryland,South,South Atlantic,6164660,4510,32.5
+MA,Massachusetts,Northeast,New England,6981974,4920,36.8
+MI,Michigan,Midwest,East North Central,10034113,7210,122.3
+MN,Minnesota,Midwest,West North Central,5717184,4120,141.2
+MS,Mississippi,South,East South Central,2940057,2030,77.8
+MO,Missouri,Midwest,West North Central,6177957,4360,132.4
+MT,Montana,West,Mountain,1122867,845,73.7
+NE,Nebraska,Midwest,West North Central,1967923,1440,95.4
+NV,Nevada,West,Mountain,3177772,2160,48.1
+NH,New Hampshire,Northeast,New England,1395231,1170,16.1
+NJ,New Jersey,Northeast,Middle Atlantic,9261699,6390,39.2
+NM,New Mexico,West,Mountain,2113344,1480,77.1
+NY,New York,Northeast,Middle Atlantic,19677151,12180,114.6
+NC,North Carolina,South,South Atlantic,10698973,7790,108.1
+ND,North Dakota,Midwest,West North Central,779261,565,87.6
+OH,Ohio,Midwest,East North Central,11756058,8260,123.5
+OK,Oklahoma,South,West South Central,4019800,2610,112.9
+OR,Oregon,West,Pacific,4240137,3010,80.5
+PA,Pennsylvania,Northeast,Middle Atlantic,12972008,9060,120.9
+RI,Rhode Island,Northeast,New England,1093734,760,6.0
+SC,South Carolina,South,South Atlantic,5282634,4050,79.1
+SD,South Dakota,Midwest,West North Central,909824,675,82.5
+TN,Tennessee,South,East South Central,7051339,5150,96.2
+TX,Texas,South,West South Central,30029572,18420,316.9
+UT,Utah,West,Mountain,3380800,2240,49.4
+VT,Vermont,Northeast,New England,647064,495,14.2
+VA,Virginia,South,South Atlantic,8683619,6050,75.5
+WA,Washington,West,Pacific,7785786,5840,81.2
+WV,West Virginia,South,South Atlantic,1775156,1180,38.9
+WI,Wisconsin,Midwest,East North Central,5892539,4310,115.6
+WY,Wyoming,West,Mountain,581381,430,30.1

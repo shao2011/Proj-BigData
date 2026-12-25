@@ -1,0 +1,5 @@
+timestamp,component,fault_injected,rto_sec,rpo_status,service_continuity,status
+2026-12-10T03:17:40Z,Kafka,stop_lambda-kafka-2,14.29,RPO=0 (10/10),Reads OK; writes paused per min.isr=2,PASS
+2026-12-10T03:18:03Z,HDFS,stop_lambda-hdfs-datanode-2,3.61,RPO=0 (1943478B read),Zero-downtime reads,PASS
+2026-12-10T03:20:46Z,Spark,stop_spark-worker_mid_job,5.71,RPO=0 (DAG retry),Job completed exit=0,PASS
+2026-12-10T03:21:06Z,Cassandra,stop_lambda-cassandra-2,10.81,RPO=0 (rows=7728394),Zero-downtime CQL reads,PASS

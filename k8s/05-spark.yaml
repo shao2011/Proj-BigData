@@ -1,0 +1,250 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-master
+  namespace: bigdata-lambda
+spec:
+  selector:
+    app: spark-master
+  ports:
+    - name: spark
+      port: 7077
+      targetPort: 7077
+    - name: webui
+      port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-master-ui
+  namespace: bigdata-lambda
+spec:
+  type: NodePort
+  selector:
+    app: spark-master
+  ports:
+    - name: webui
+      port: 8080
+      targetPort: 8080
+      nodePort: 30080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-master
+  namespace: bigdata-lambda
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spark-master
+  template:
+    metadata:
+      labels:
+        app: spark-master
+    spec:
+      containers:
+        - name: spark-master
+          image: apache/spark:3.5.1
+          command:
+            - /bin/bash
+            - -c
+            - |
+              mkdir -p /tmp/spark-events /tmp/.ivy2
+              exec /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master \
+                --host 0.0.0.0 --port 7077 --webui-port 8080
+          ports:
+            - containerPort: 7077
+            - containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: pipeline-config
+          env:
+            - name: SPARK_NO_DAEMONIZE
+              value: "true"
+            - name: PYTHONPATH
+              value: "/workspace/project/spark_jobs"
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1536Mi"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          volumeMounts:
+            - name: project-workspace
+              mountPath: /workspace/project
+            - name: spark-events
+              mountPath: /tmp/spark-events
+      volumes:
+        - name: project-workspace
+          hostPath:
+            path: /workspace/project
+            type: DirectoryOrCreate
+        - name: spark-events
+          hostPath:
+            path: /tmp/spark-events-lambda
+            type: DirectoryOrCreate
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-worker
+  namespace: bigdata-lambda
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: spark-worker
+  template:
+    metadata:
+      labels:
+        app: spark-worker
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: spark-worker
+                topologyKey: kubernetes.io/hostname
+      containers:
+        - name: spark-worker
+          image: apache/spark:3.5.1
+          command:
+            - /bin/bash
+            - -c
+            - |
+              mkdir -p /tmp/spark-events /tmp/.ivy2
+              exec /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker \
+                spark://spark-master:7077 --cores 2 --memory 3g --webui-port 8081
+          ports:
+            - containerPort: 8081
+          envFrom:
+            - configMapRef:
+                name: pipeline-config
+          env:
+            - name: SPARK_WORKER_CORES
+              value: "2"
+            - name: SPARK_WORKER_MEMORY
+              value: "3g"
+            - name: PYSPARK_PYTHON
+              value: "python3"
+            - name: PYTHONPATH
+              value: "/workspace/project/spark_jobs"
+          resources:
+            requests:
+              cpu: "500m"
+              memory: "1536Mi"
+            limits:
+              cpu: "2000m"
+              memory: "3584Mi"
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8081
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          volumeMounts:
+            - name: project-workspace
+              mountPath: /workspace/project
+            - name: spark-events
+              mountPath: /tmp/spark-events
+      volumes:
+        - name: project-workspace
+          hostPath:
+            path: /workspace/project
+            type: DirectoryOrCreate
+        - name: spark-events
+          hostPath:
+            path: /tmp/spark-events-lambda
+            type: DirectoryOrCreate
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: spark-worker-hpa
+  namespace: bigdata-lambda
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: spark-worker
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 75
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: spark-history-server
+  namespace: bigdata-lambda
+spec:
+  type: NodePort
+  selector:
+    app: spark-history-server
+  ports:
+    - name: webui
+      port: 18081
+      targetPort: 18081
+      nodePort: 30081
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-history-server
+  namespace: bigdata-lambda
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spark-history-server
+  template:
+    metadata:
+      labels:
+        app: spark-history-server
+    spec:
+      containers:
+        - name: spark-history-server
+          image: apache/spark:3.5.1
+          command:
+            - /bin/bash
+            - -c
+            - |
+              mkdir -p /tmp/spark-events
+              exec /opt/spark/bin/spark-class org.apache.spark.deploy.history.HistoryServer
+          ports:
+            - containerPort: 18081
+          env:
+            - name: SPARK_HISTORY_OPTS
+              value: "-Dspark.history.fs.logDirectory=file:///tmp/spark-events -Dspark.history.ui.port=18081"
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "768Mi"
+          volumeMounts:
+            - name: spark-events
+              mountPath: /tmp/spark-events
+      volumes:
+        - name: spark-events
+          hostPath:
+            path: /tmp/spark-events-lambda
+            type: DirectoryOrCreate

@@ -1,0 +1,4 @@
+timestamp,dataset_mode,workers,total_cores,total_ram_gb,skip_cassandra,duration_sec,speedup_vs_1w,status
+2026-12-10T02:58:54Z,full,1,2,6,1,524.786,1.0,PASS
+2026-12-10T03:04:21Z,full,2,4,12,1,316.62,1.657,PASS
+2026-12-10T03:08:11Z,full,4,8,24,1,220.368,2.381,PASS

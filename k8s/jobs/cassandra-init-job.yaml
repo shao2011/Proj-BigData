@@ -1,0 +1,33 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: cassandra-schema-init
+  namespace: bigdata-lambda
+spec:
+  backoffLimit: 5
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: cqlsh-init
+          image: cassandra:4.1
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              until cqlsh cassandra 9042 -e "describe keyspaces" >/dev/null 2>&1; do
+                echo "Waiting for Cassandra cluster..."
+                sleep 5
+              done
+              cqlsh cassandra 9042 -f /workspace/project/cassandra/schema.cql
+              echo "Cassandra schema initialized."
+          volumeMounts:
+            - name: project-workspace
+              mountPath: /workspace/project
+              readOnly: true
+      volumes:
+        - name: project-workspace
+          hostPath:
+            path: /workspace/project
+            type: DirectoryOrCreate

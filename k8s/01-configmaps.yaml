@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: pipeline-config
+  namespace: bigdata-lambda
+data:
+  KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+  KAFKA_TOPIC: "traffic-accidents-raw"
+  KAFKA_DLQ_TOPIC: "traffic-accidents-dlq"
+  HDFS_URI: "hdfs://hdfs-namenode:9000"
+  CASSANDRA_HOST: "cassandra"
+  CASSANDRA_PORT: "9042"
+  CASSANDRA_KEYSPACE: "traffic_accidents"
+  SPARK_MASTER_URL: "spark://spark-master:7077"
+  SPARK_EVENT_LOG_DIR: "file:///tmp/spark-events"
+  REFERENCE_DIR: "/workspace/project/data/reference"
+  WATERMARK_DELAY: "10 minutes"
+  STREAM_WINDOW_DURATION: "1 minute"
+  STREAM_TRIGGER_SECONDS: "30"
+  BRONZE_TRIGGER_SECONDS: "60"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hadoop-env
+  namespace: bigdata-lambda
+data:
+  CLUSTER_NAME: "lambda-hdfs"
+  CORE_CONF_fs_defaultFS: "hdfs://hdfs-namenode:9000"
+  CORE_CONF_hadoop_http_staticuser_user: "root"
+  CORE_CONF_io_compression_codecs: "org.apache.hadoop.io.compress.SnappyCodec"
+  HDFS_CONF_dfs_replication: "2"
+  HDFS_CONF_dfs_webhdfs_enabled: "true"
+  HDFS_CONF_dfs_permissions_enabled: "false"
+  HDFS_CONF_dfs_namenode_datanode_registration_ip___hostname___check: "false"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trino-config
+  namespace: bigdata-lambda
+data:
+  config.properties: |
+    coordinator=true
+    node-scheduler.include-coordinator=true
+    http-server.http.port=8085
+    discovery.uri=http://localhost:8085
+    http-server.process-forwarded=true
+  jvm.config: |
+    -server
+    -Xmx2G
+    -XX:+UseG1GC
+    -XX:G1HeapRegionSize=32M
+    -XX:+ExplicitGCInvokesConcurrent
+    -XX:+HeapDumpOnOutOfMemoryError
+    -XX:+ExitOnOutOfMemoryError
+    -Djdk.attach.allowAttachSelf=true
+  log.properties: |
+    io.trino=INFO
+  node.properties: |
+    node.environment=lambda
+    node.id=trino-coordinator-1
+    node.data-dir=/data/trino
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: trino-catalog
+  namespace: bigdata-lambda
+data:
+  cassandra.properties: |
+    connector.name=cassandra
+    cassandra.contact-points=cassandra
+    cassandra.load-policy.dc-aware.local-dc=datacenter1
+    cassandra.protocol-version=V4

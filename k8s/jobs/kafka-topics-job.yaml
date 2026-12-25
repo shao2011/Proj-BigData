@@ -1,0 +1,24 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kafka-topics-init
+  namespace: bigdata-lambda
+spec:
+  backoffLimit: 5
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+        - name: kafka-topics
+          image: confluentinc/cp-kafka:7.5.3
+          command:
+            - /bin/bash
+            - -c
+            - |
+              set -e
+              kafka-topics --bootstrap-server kafka:9092 --create --if-not-exists \
+                --topic traffic-accidents-raw --partitions 6 --replication-factor 2
+              kafka-topics --bootstrap-server kafka:9092 --create --if-not-exists \
+                --topic traffic-accidents-dlq --partitions 3 --replication-factor 2
+              kafka-topics --bootstrap-server kafka:9092 --describe --topic traffic-accidents-raw
+              kafka-topics --bootstrap-server kafka:9092 --describe --topic traffic-accidents-dlq

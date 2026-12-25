@@ -1,0 +1,320 @@
+version: "3.8"
+
+services:
+  hdfs-namenode:
+    image: bde2020/hadoop-namenode:2.0.0-hadoop3.2.1-java8
+    container_name: lambda-hdfs-namenode
+    restart: unless-stopped
+    ports:
+      - "9870:9870"
+      - "9000:9000"
+    volumes:
+      - hdfs_namenode:/hadoop/dfs/name
+    environment:
+      CLUSTER_NAME: lambda-hdfs
+    env_file:
+      - ./hadoop.env
+    networks:
+      - lambda-net
+
+  hdfs-datanode-1:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: lambda-hdfs-datanode-1
+    restart: unless-stopped
+    depends_on:
+      - hdfs-namenode
+    volumes:
+      - hdfs_datanode_1:/hadoop/dfs/data
+    environment:
+      SERVICE_PRECONDITION: "hdfs-namenode:9870"
+    env_file:
+      - ./hadoop.env
+    networks:
+      - lambda-net
+
+  hdfs-datanode-2:
+    image: bde2020/hadoop-datanode:2.0.0-hadoop3.2.1-java8
+    container_name: lambda-hdfs-datanode-2
+    restart: unless-stopped
+    depends_on:
+      - hdfs-namenode
+    volumes:
+      - hdfs_datanode_2:/hadoop/dfs/data
+    environment:
+      SERVICE_PRECONDITION: "hdfs-namenode:9870"
+    env_file:
+      - ./hadoop.env
+    networks:
+      - lambda-net
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.5.3
+    container_name: lambda-zookeeper
+    restart: unless-stopped
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - lambda-net
+
+  kafka-1:
+    image: confluentinc/cp-kafka:7.5.3
+    container_name: lambda-kafka-1
+    restart: unless-stopped
+    depends_on:
+      - zookeeper
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper:2181"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka-1:9092,PLAINTEXT_HOST://localhost:29092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 2
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 2
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+    networks:
+      lambda-net:
+        aliases:
+          - kafka
+
+  kafka-2:
+    image: confluentinc/cp-kafka:7.5.3
+    container_name: lambda-kafka-2
+    restart: unless-stopped
+    depends_on:
+      - zookeeper
+    ports:
+      - "9093:9093"
+      - "29093:29093"
+    environment:
+      KAFKA_BROKER_ID: 2
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper:2181"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka-2:9093,PLAINTEXT_HOST://localhost:29093"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 2
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 2
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+    networks:
+      - lambda-net
+
+  kafka-3:
+    image: confluentinc/cp-kafka:7.5.3
+    container_name: lambda-kafka-3
+    restart: unless-stopped
+    depends_on:
+      - zookeeper
+    ports:
+      - "9094:9094"
+      - "29094:29094"
+    environment:
+      KAFKA_BROKER_ID: 3
+      KAFKA_ZOOKEEPER_CONNECT: "zookeeper:2181"
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka-3:9094,PLAINTEXT_HOST://localhost:29094"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "PLAINTEXT"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 2
+      KAFKA_DEFAULT_REPLICATION_FACTOR: 2
+      KAFKA_MIN_INSYNC_REPLICAS: 2
+    networks:
+      - lambda-net
+
+  cassandra:
+    image: cassandra:4.0.1
+    container_name: lambda-cassandra-1
+    restart: unless-stopped
+    ports:
+      - "9042:9042"
+    environment:
+      CASSANDRA_CLUSTER_NAME: "LambdaCluster"
+      CASSANDRA_DC: "datacenter1"
+      CASSANDRA_RACK: "rack1"
+      CASSANDRA_ENDPOINT_SNITCH: "GossipingPropertyFileSnitch"
+      CASSANDRA_SEEDS: "cassandra"
+      MAX_HEAP_SIZE: "1G"
+      HEAP_NEWSIZE: "256M"
+    volumes:
+      - cassandra_data_1:/var/lib/cassandra
+      - ../cassandra:/workspace/cassandra:ro
+    networks:
+      - lambda-net
+
+  cassandra-2:
+    image: cassandra:4.0.1
+    container_name: lambda-cassandra-2
+    profiles: ["ha"]
+    restart: unless-stopped
+    depends_on:
+      - cassandra
+    ports:
+      - "9043:9042"
+    environment:
+      CASSANDRA_CLUSTER_NAME: "LambdaCluster"
+      CASSANDRA_DC: "datacenter1"
+      CASSANDRA_RACK: "rack1"
+      CASSANDRA_ENDPOINT_SNITCH: "GossipingPropertyFileSnitch"
+      CASSANDRA_SEEDS: "cassandra"
+      MAX_HEAP_SIZE: "1G"
+      HEAP_NEWSIZE: "256M"
+    volumes:
+      - cassandra_data_2:/var/lib/cassandra
+    networks:
+      - lambda-net
+
+  cassandra-3:
+    image: cassandra:4.0.1
+    container_name: lambda-cassandra-3
+    profiles: ["ha"]
+    restart: unless-stopped
+    depends_on:
+      - cassandra
+    ports:
+      - "9044:9042"
+    environment:
+      CASSANDRA_CLUSTER_NAME: "LambdaCluster"
+      CASSANDRA_DC: "datacenter1"
+      CASSANDRA_RACK: "rack1"
+      CASSANDRA_ENDPOINT_SNITCH: "GossipingPropertyFileSnitch"
+      CASSANDRA_SEEDS: "cassandra"
+      MAX_HEAP_SIZE: "1G"
+      HEAP_NEWSIZE: "256M"
+    volumes:
+      - cassandra_data_3:/var/lib/cassandra
+    networks:
+      - lambda-net
+
+  spark-master:
+    image: apache/spark:3.5.1
+    container_name: lambda-spark-master
+    restart: unless-stopped
+    command: >
+      /bin/bash -c "mkdir -p /tmp/spark-events /tmp/.ivy2 &&
+      exec /opt/spark/bin/spark-class org.apache.spark.deploy.master.Master --host 0.0.0.0 --port 7077 --webui-port 8080"
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:7077:7077"
+    environment:
+      PYSPARK_PYTHON: "python3"
+      PYTHONPATH: "/workspace/project/spark_jobs:/workspace/project/.spark_pydeps"
+      KAFKA_BOOTSTRAP_SERVERS: "kafka-1:9092,kafka-2:9093,kafka-3:9094"
+      HDFS_URI: "hdfs://hdfs-namenode:9000"
+      CASSANDRA_HOST: "cassandra"
+      CASSANDRA_KEYSPACE: "traffic_accidents"
+      REFERENCE_DIR: "/workspace/project/data/reference"
+      SPARK_EVENT_LOG_DIR: "file:///tmp/spark-events"
+    volumes:
+      - ..:/workspace/project
+      - spark_events:/tmp/spark-events
+    networks:
+      - lambda-net
+
+  # Scalable Spark Worker: use `docker-compose up -d --scale spark-worker=N`
+  spark-worker:
+    image: apache/spark:3.5.1
+    restart: unless-stopped
+    depends_on:
+      - spark-master
+    command: >
+      /bin/bash -c "mkdir -p /tmp/spark-events /tmp/.ivy2 &&
+      exec /opt/spark/bin/spark-class org.apache.spark.deploy.worker.Worker spark://spark-master:7077 --cores ${SPARK_WORKER_CORES:-2} --memory ${SPARK_WORKER_MEMORY:-3g} --webui-port 8081"
+    expose:
+      - "8081"
+    environment:
+      PYSPARK_PYTHON: "python3"
+      PYTHONPATH: "/workspace/project/spark_jobs:/workspace/project/.spark_pydeps"
+    volumes:
+      - ..:/workspace/project
+      - spark_events:/tmp/spark-events
+    networks:
+      - lambda-net
+
+  spark-history-server:
+    image: apache/spark:3.5.1
+    container_name: lambda-spark-history
+    restart: unless-stopped
+    depends_on:
+      - spark-master
+    command: >
+      /bin/bash -c "mkdir -p /tmp/spark-events &&
+      exec /opt/spark/bin/spark-class org.apache.spark.deploy.history.HistoryServer"
+    ports:
+      - "18081:18081"
+    environment:
+      SPARK_HISTORY_OPTS: "-Dspark.history.fs.logDirectory=file:///tmp/spark-events -Dspark.history.ui.port=18081"
+    volumes:
+      - spark_events:/tmp/spark-events
+    networks:
+      - lambda-net
+
+  trino:
+    image: trinodb/trino:351
+    container_name: lambda-trino
+    restart: unless-stopped
+    depends_on:
+      - cassandra
+    ports:
+      - "8085:8085"
+    volumes:
+      - ../trino/etc:/usr/lib/trino/etc:ro
+    networks:
+      - lambda-net
+
+  superset:
+    image: apache/superset:1.5.3
+    container_name: lambda-superset
+    restart: unless-stopped
+    depends_on:
+      - trino
+    ports:
+      - "${SUPERSET_PORT:-18090}:8088"
+    environment:
+      SUPERSET_SECRET_KEY: "lambda-traffic-accidents-secret-key"
+      OPENBLAS_NUM_THREADS: "1"
+    volumes:
+      - ../superset:/app/superset_assets
+      - ../superset/superset_config.py:/app/pythonpath/superset_config.py:ro
+    networks:
+      - lambda-net
+
+  prometheus:
+    image: prom/prometheus:v2.49.1
+    container_name: lambda-prometheus
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    networks:
+      - lambda-net
+
+  grafana:
+    image: grafana/grafana:10.3.1
+    container_name: lambda-grafana
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: "admin"
+      GF_SECURITY_ADMIN_PASSWORD: "admin"
+    networks:
+      - lambda-net
+
+networks:
+  lambda-net:
+    driver: bridge
+
+volumes:
+  hdfs_namenode:
+  hdfs_datanode_1:
+  hdfs_datanode_2:
+  cassandra_data_1:
+  cassandra_data_2:
+  cassandra_data_3:
+  spark_events:

@@ -1,0 +1,42 @@
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: bigdata-cluster
+nodes:
+  - role: control-plane
+    extraMounts:
+      - hostPath: /home4/haons/Proj-BigDataStorProc/project
+        containerPath: /workspace/project
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8080
+        protocol: TCP
+      - containerPort: 30081
+        hostPort: 18081
+        protocol: TCP
+      - containerPort: 30085
+        hostPort: 8085
+        protocol: TCP
+      - containerPort: 30090
+        hostPort: 8090
+        protocol: TCP
+      - containerPort: 30030
+        hostPort: 3000
+        protocol: TCP
+      - containerPort: 30070
+        hostPort: 9870
+        protocol: TCP
+      - containerPort: 30092
+        hostPort: 29092
+        protocol: TCP
+  - role: worker
+    extraMounts:
+      - hostPath: /home4/haons/Proj-BigDataStorProc/project
+        containerPath: /workspace/project
+  - role: worker
+    extraMounts:
+      - hostPath: /home4/haons/Proj-BigDataStorProc/project
+        containerPath: /workspace/project
+  - role: worker
+    extraMounts:
+      - hostPath: /home4/haons/Proj-BigDataStorProc/project
+        containerPath: /workspace/project

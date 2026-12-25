@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: spark-speed-layer
+  namespace: bigdata-lambda
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: spark-speed-layer
+  template:
+    metadata:
+      labels:
+        app: spark-speed-layer
+    spec:
+      containers:
+        - name: spark-submit
+          image: apache/spark:3.5.1
+          envFrom:
+            - configMapRef:
+                name: pipeline-config
+          env:
+            - name: PYTHONPATH
+              value: "/workspace/project/spark_jobs"
+          command:
+            - /bin/bash
+            - -c
+            - |
+              mkdir -p /tmp/.ivy2 /tmp/spark-events
+              exec /opt/spark/bin/spark-submit \
+                --master spark://spark-master:7077 \
+                --conf spark.jars.ivy=/tmp/.ivy2 \
+                --conf spark.executorEnv.PYTHONPATH=/workspace/project/spark_jobs \
+                --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.1,com.datastax.spark:spark-cassandra-connector_2.12:3.5.0 \
+                /workspace/project/spark_jobs/streaming/speed_layer.py
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "768Mi"
+            limits:
+              cpu: "1000m"
+              memory: "1536Mi"
+          volumeMounts:
+            - name: project-workspace
+              mountPath: /workspace/project
+            - name: spark-events
+              mountPath: /tmp/spark-events
+      volumes:
+        - name: project-workspace
+          hostPath:
+            path: /workspace/project
+            type: DirectoryOrCreate
+        - name: spark-events
+          hostPath:
+            path: /tmp/spark-events-lambda
+            type: DirectoryOrCreate
