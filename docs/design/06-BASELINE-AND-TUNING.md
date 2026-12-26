@@ -38,6 +38,26 @@
 4. **Cải thiện Chất lượng Dự đoán MLlib:**
    - Tập US Accidents bị mất cân bằng lớp (`Severity >= 3` chiếm thiểu số): thử nghiệm thêm `weightCol` cân bằng trọng số lớp, tinh chỉnh ngưỡng quyết định (*threshold tuning*) tối ưu `F1` / `AUC-PR`, tăng `numTrees` (`50 → 100`), `maxDepth` (`8 → 12`), hoặc đối chiếu với `GBTClassifier`.
 
+### 2.1. Chế độ Demo Tương tác Nhanh (10–20s) cho 5 Biểu đồ Real-time (4 Núm vặn)
+
+> Chỉ **5 biểu đồ RT (`#1–#5`)** cập nhật theo luồng sự kiện; 8 biểu đồ Batch/ML (`#6–#13`) chỉ thay đổi khi chạy lại Batch/ML. Việc chỉ tăng tốc `producer.py` đơn lẻ là **chưa đủ** vì độ trễ hiển thị phụ thuộc vào 4 mắt xích nối tiếp nhau:
+
+| Thứ tự | Mắt xích | Cấu hình khuyến nghị khi demo | Tác dụng & Đánh đổi |
+|---|---|---|---|
+| **1** | **Producer (`producer.py`)** | Chạy liên tục với `--loop --rate 50` (hoặc `100` msg/s) | Đảm bảo luôn có sự kiện mới liên tục và đủ mật độ để kích hoạt cả Biểu đồ #5 (`count >= 3 AND avg_severity >= 3.0`). |
+| **2** | **Speed Layer (`speed_layer.py`)** | Hạ `--trigger-seconds 10` (hoặc `5`) và nâng `--conf spark.cores.max=4` (hoặc `6`, thay vì mặc định `2` cores đang chia cho 5 query song song) | Giảm `e2e p50` từ `13,35s → 7,05s` (theo kết quả `B3 / EXP-007`), đổi lại chi phí điều phối tăng khiến thông lượng tối đa mỗi micro-batch giảm (`2.014 → 726 msg/s`). |
+| **3** | **Superset Cache & Auto-refresh** | Đặt `cache_timeout` thấp (`5s` hoặc `1s`) cho 5 dataset `rt_*` (hoặc bấm **Force Refresh** trên UI); hạ `refresh_frequency` của Dashboard từ `30s → 10s` | Tránh hiện tượng Superset trả lại kết quả cache cũ dù Cassandra đã có dữ liệu mới. |
+| **4** | **Phạm vi hiển thị lúc Demo** | Áp dụng Time Range Filter (VD: `Last 15 minutes`) hoặc thực hiện *Soft Reset* tầng RT (xem §2.2) | Giúp tỷ trọng trên #2, #3, #4 biến động rõ bằng mắt thường và tránh khoảng trống thời gian dài giữa các đợt chạy cũ trên #1. |
+
+### 2.2. Trước Khi Demo: Soft Reset Tầng Real-time vs Full Reset Hệ thống
+
+- **Khuyến nghị: KHÔNG chạy Full Reset (`docker-compose down -v`) sát giờ bảo vệ**, vì sẽ xóa toàn bộ HDFS Bronze `7,73M` dòng, 6 bảng Batch, 2 bảng ML (tốn ~20–30 phút chạy lại Bulk + Batch + ML GBT) và làm mất các gói `pip` đã cài sẵn trong container Superset. *(Chỉ chạy Full Reset để diễn tập khả năng tái dựng từ đầu trước ngày bảo vệ ít nhất 1–2 ngày.)*
+- **Quy trình Soft Reset Tầng Real-time (~15–30 giây — giữ nguyên 100% 8 biểu đồ Batch/ML & HDFS Bronze bulk):**
+  1. Dừng 2 job streaming nền (`kafka_to_hdfs.py`, `speed_layer.py`) trên `lambda-spark-master`.
+  2. `TRUNCATE` đúng 5 bảng `rt_*` trên Cassandra: `rt_accidents_by_window`, `rt_severity_by_window`, `rt_weather_by_window`, `rt_state_hotspots`, `rt_anomaly_alerts`.
+  3. Xóa checkpoint `/checkpoints/speed_layer` trên HDFS *(tùy chọn xóa thêm `/checkpoints/kafka_to_hdfs` và `/data/accidents/bronze/stream/*` nếu muốn làm sạch cả luồng archive stream)*.
+  4. Khởi chạy lại `speed_layer.py` với `--starting-offsets latest --trigger-seconds 10` (`--conf spark.cores.max=4`) và `producer.py --loop --rate 50`.
+
 ---
 
 ## 3. Nhật ký Thử nghiệm Tinh chỉnh (Experiment Log)
