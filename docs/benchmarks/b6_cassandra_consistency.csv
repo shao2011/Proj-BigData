@@ -1,0 +1,10 @@
+cluster_state,nodes_up,rf,consistency_level,r_plus_w_gt_n,spark_rows,spark_write_ok,spark_write_sec,spark_rows_per_sec,trino_read_ok,trino_read_p50_ms,trino_read_p95_ms,cql_write_ok_20,cql_write_err_20,cql_read_ok_20,cql_read_err_20,notes
+3_of_3_UP,3,2,LOCAL_ONE,NO,500000,True,28.934,17280.7,10/10,537.93,762.37,20,0,20,0,
+3_of_3_UP,3,2,LOCAL_QUORUM,YES,500000,True,43.205,11572.7,10/10,546.09,704.05,20,0,20,0,
+3_of_3_UP,3,3,LOCAL_ONE,NO,500000,True,25.245,19805.9,10/10,545.23,570.75,20,0,20,0,
+3_of_3_UP,3,3,LOCAL_QUORUM,YES,500000,True,33.872,14761.5,10/10,521.1,680.06,20,0,20,0,
+2_of_3_UP_node2_DN,2,2,LOCAL_ONE,NO,50000,True,18.285,2734.5,5/5,592.13,738.29,20,0,20,0,
+2_of_3_UP_node2_DN,2,2,LOCAL_QUORUM,YES,50000,False,31.473,0.0,5/5,555.21,1260.21,4,16,4,16,"Py4JJavaError: An error occurred while calling o103.save.
+: org.apache.spark.Spa"
+2_of_3_UP_node2_DN,2,3,LOCAL_ONE,NO,50000,True,16.134,3099.0,5/5,585.96,692.59,20,0,20,0,
+2_of_3_UP_node2_DN,2,3,LOCAL_QUORUM,YES,50000,True,14.52,3443.5,5/5,541.03,877.51,20,0,20,0,

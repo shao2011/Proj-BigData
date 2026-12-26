@@ -1,0 +1,3 @@
+rule_name,window_spec,filter_condition,input_events,total_alerts,single_event_noise_count,low_count_lt3_alerts,avg_alert_count,avg_alert_severity,total_reduction_vs_old_pct,single_noise_reduction_pct,notes
+old_v10_v15,5 minutes / slide 1 minute,(count >= 5) OR (avg_severity >= 3.0),10000,1126,26,48,43.88,2.305,0.0,0.0,"sev_dist={'1': 73, '2': 8044, '3': 1693, '4': 190}"
+new_v16,5 minutes / slide 150 seconds,(count >= 3) AND (avg_severity >= 3.0),10000,12,0,0,3.25,3.083,98.93,100.0,"sev_dist={'1': 73, '2': 8044, '3': 1693, '4': 190}"

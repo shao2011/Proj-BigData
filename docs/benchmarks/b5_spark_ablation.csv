@@ -1,0 +1,5 @@
+mode,app_id,rows_processed,wall_sec,spark_internal_sec,delta_vs_v16_pct,shuffle_read_gb,shuffle_write_gb,mem_spill_mb,disk_spill_mb,exec_run_sec,tasks_ok,stages_ok,plan_has_bhj,plan_has_smj,plan_has_aqe,anomalies_count
+v16_full,app-20261226101048-0020,7728394,154.619,150.307,0.0,5.6765,5.6765,0.0,0.0,1736.74,1075,37,True,True,True,180017
+no_cache,app-20261226101331-0021,7728394,250.542,245.859,63.57,6.2769,6.0233,0.0,0.0,3002.19,1292,54,True,True,True,180017
+no_broadcast,app-20261226101748-0022,7728394,168.698,164.131,9.2,5.6788,5.6788,0.0,0.0,1841.41,1076,36,False,True,True,180017
+no_aqe,app-20261226102044-0023,7728394,156.919,152.271,1.31,5.7012,5.5813,0.0,0.0,1799.22,1522,34,True,True,False,180017

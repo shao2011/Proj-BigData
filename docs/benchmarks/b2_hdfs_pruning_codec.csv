@@ -1,0 +1,9 @@
+subtest,scenario_or_codec,files_count,rows,read_sec,write_sec,logical_size_mb,compression_ratio_vs_uncompressed,space_saving_pct,partition_filters,pushed_filters,notes
+B2a_pruning_pushdown,full_scan_87m,89,7728894,4.247,,490.98,,,,,app=app-20261226103844-0032
+B2a_pruning_pushdown,prune_1_month,89,139516,0.495,,,,,"isnotnull(year_month#201), (year_month#201 = 2022-09)",,app=app-20261226103844-0032
+B2a_pruning_pushdown,prune_1_month_1_state,89,30900,0.76,,,,,"isnotnull(year_month#316), (year_month#316 = 2022-09)","IsNotNull(state), EqualTo(state,CA)",app=app-20261226103844-0032
+B2a_pruning_pushdown,filter_event_date_only,89,139516,1.033,,,,,,,app=app-20261226103844-0032
+B2b_parquet_codec_2022,uncompressed,13,1762952,1.263,10.53,192.75,1.0,0.0,,,app=app-20261226103916-0033
+B2b_parquet_codec_2022,snappy,13,1762952,1.5,11.103,113.41,1.7,41.16,,,app=app-20261226103951-0034
+B2b_parquet_codec_2022,gzip,13,1762952,1.245,12.723,84.44,2.283,56.19,,,app=app-20261226104028-0035
+B2b_parquet_codec_2022,zstd,13,1762952,1.362,11.749,85.49,2.255,55.65,,,app=app-20261226104106-0036

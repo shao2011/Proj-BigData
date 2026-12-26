@@ -1,0 +1,12 @@
+subtest,partitions,codec,rf,min_isr,records_sent,msg_per_sec,mb_per_sec,avg_lat_ms,p95_lat_ms,logical_disk_mb,compression_ratio_vs_none,space_saving_pct,outage_read_status,outage_write_status,outage_write_ok,outage_write_err,rto_sec,rpo_status,notes
+B1a_throughput,3,none,2,2,60000,54054.054054,33.94,222.72,302,38.257,1.0,0.0,,,,,,,avg_payload=658.3B
+B1a_throughput,3,gzip,2,2,60000,34843.205575,21.88,8.83,16,4.872,7.852,87.26,,,,,,,avg_payload=658.3B
+B1a_throughput,3,snappy,2,2,60000,65146.579805,40.9,82.65,123,9.68,3.952,74.7,,,,,,,avg_payload=658.3B
+B1a_throughput,6,none,2,2,60000,58139.534884,36.5,191.56,275,38.257,1.0,0.0,,,,,,,avg_payload=658.3B
+B1a_throughput,6,gzip,2,2,60000,32310.177706,20.29,9.0,21,4.934,7.753,87.1,,,,,,,avg_payload=658.3B
+B1a_throughput,6,snappy,2,2,60000,71090.047393,44.63,29.31,84,9.68,3.952,74.7,,,,,,,avg_payload=658.3B
+B1a_throughput,12,none,2,2,60000,77720.207254,48.8,61.72,88,38.257,1.0,0.0,,,,,,,avg_payload=658.3B
+B1a_throughput,12,gzip,2,2,60000,40053.404539,25.15,7.94,27,4.995,7.659,86.94,,,,,,,avg_payload=658.3B
+B1a_throughput,12,snappy,2,2,60000,76824.583867,48.23,13.86,57,9.676,3.954,74.71,,,,,,,avg_payload=658.3B
+B1b_cap_failover,6,gzip,2,2,205,,,,,,,,OK,PARTIAL_PAUSED_CP(31ok/64err),31,64,11.23,RPO=0 (205/205 acked),rr_6p;errs=['NotEnoughReplicasError']
+B1b_cap_failover,6,gzip,3,2,463,,,,,,,,OK,WRITE_OK,168,0,11.35,RPO=0 (463/463 acked),rr_6p;errs=[]
