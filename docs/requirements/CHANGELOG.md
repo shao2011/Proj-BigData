@@ -8,6 +8,10 @@
 - **Chuẩn hóa & làm sạch tài liệu công khai trong `project/`:**
   - Cập nhật `03-DETAILED-DATA-DESIGN.md`, bổ sung `ADR-009` vào `05-ADRS.md`, cập nhật `LESSONS_LEARNED.md`, `docs/benchmarks/README.md`, `SPARK_TECHNIQUES.md`, `06-BASELINE-AND-TUNING.md`.
   - Dọn sạch ghi chú nội bộ và xóa `docs/HANDOVER_STEP3.md`.
+- **Khắc phục tương thích Apache Superset `1.5.3` + Trino `351` (`superset/`):**
+  - Thêm workaround ghi đè `TrinoDialect._get_server_version_info` trong `superset/superset_config.py` để tránh lỗi `Function 'version' not registered` trên `trinodb/trino:351`.
+  - **Biểu đồ #1 (`RT: Accidents per Minute`):** Bổ sung `time_grain_sqla: "PT1M"` (sinh `date_trunc('minute', ...)` thay vì mặc định `P1D`).
+  - **Biểu đồ #4 (`RT: Top Live State Hotspots`) & #10 (`Batch: Road Infrastructure Impact`):** Chuyển từ `mixed_timeseries` (không hỗ trợ `GENERIC_CHART_AXES` trên Superset `1.5.3`) sang `table` (`query_mode: "aggregate"`) bật `show_cell_bars: true` với thanh bar độc lập cho từng chỉ số; giữ công thức trung bình có trọng số `SUM(sum_risk_index) / NULLIF(SUM(accident_count), 0)` ở #4 và sắp xếp gọn `(road_feature, present_flag)` trên 6 dòng ở #10.
 
 ## `v1.6` — 2026-12-25
 - **Chốt thiết kế chi tiết 13 biểu đồ (`FR-10`), sửa logic cảnh báo/bất thường (`FR-08`) và đồng bộ `ML-02`:**

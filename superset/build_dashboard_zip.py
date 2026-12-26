@@ -83,8 +83,8 @@ def _build_chart_params(chart, ds_def):
         granularity = ds_def["main_dttm_col"]
     if granularity:
         params["granularity_sqla"] = granularity
-        if chart.get("time_grain_sqla"):
-            params["time_grain_sqla"] = chart["time_grain_sqla"]
+    if chart.get("time_grain_sqla"):
+        params["time_grain_sqla"] = chart["time_grain_sqla"]
 
     if chart.get("x_axis") is not None:
         params["x_axis"] = chart["x_axis"]
@@ -119,6 +119,14 @@ def _build_chart_params(chart, ds_def):
                 json.dumps(item) if isinstance(item, list) else item
                 for item in chart["order_by_cols"]
             ]
+        if chart.get("timeseries_limit_metric") is not None:
+            params["timeseries_limit_metric"] = _to_adhoc_metric(
+                chart["timeseries_limit_metric"], saved_metrics
+            )
+        elif chart.get("orderby") is not None:
+            params["timeseries_limit_metric"] = _to_adhoc_metric(
+                chart["orderby"], saved_metrics
+            )
         if "order_desc" in chart:
             params["order_desc"] = bool(chart["order_desc"])
         params["include_search"] = bool(chart.get("include_search", True))

@@ -10,3 +10,11 @@ FEATURE_FLAGS = {
 import os
 
 SECRET_KEY = os.environ.get("SUPERSET_SECRET_KEY", "lambda-traffic-accidents-secret-key")
+
+# Workaround for trinodb/trino:351 which does not register SQL function version()
+for _mod_name in ("trino.sqlalchemy.dialect", "sqlalchemy_trino.dialect"):
+    try:
+        _mod = __import__(_mod_name, fromlist=["TrinoDialect"])
+        _mod.TrinoDialect._get_server_version_info = lambda self, connection: (351,)
+    except Exception:
+        pass
