@@ -70,7 +70,7 @@ def main() -> int:
             f"> /tmp/b2_pruning.log 2>&1"
         ])
         pruning_res = json.loads(run(["docker", "exec", "lambda-spark-master", "cat", out_a], capture=True).stdout)
-        bronze_bytes = hdfs_du_bytes("/data/accidents/bronze")
+        bronze_bytes = hdfs_du_bytes("/data/accidents/bronze/bulk")
         for r in pruning_res:
             row = {
                 "subtest": "B2a_pruning_pushdown",

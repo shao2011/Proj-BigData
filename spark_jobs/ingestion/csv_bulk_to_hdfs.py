@@ -1,9 +1,9 @@
 """Historical Bulk Loader: 46-col Kaggle US Accidents CSV -> HDFS Bronze Parquet.
 
 Loads either the bundled sample CSV or the full multi-million-row Kaggle
-US_Accidents_March23.csv into the canonical Bronze Parquet lake on HDFS,
-partitioned by year_month (yyyy-MM) with Snappy compression. Optionally uploads
-reference dimension CSVs to HDFS as well.
+US_Accidents_March23.csv into the canonical Bronze bulk Parquet lake on HDFS
+(/data/accidents/bronze/bulk), partitioned by year_month (yyyy-MM) with Snappy
+compression (ADR-009). Optionally uploads reference dimension CSVs to HDFS as well.
 """
 
 import argparse
@@ -57,7 +57,7 @@ def main() -> int:
     )
 
     hdfs_root = args.hdfs_uri.rstrip("/")
-    bronze_path = f"{hdfs_root}/data/accidents/bronze"
+    bronze_bulk_path = f"{hdfs_root}/data/accidents/bronze/bulk"
 
     raw_df = (
         spark.read.format("csv")
@@ -113,12 +113,12 @@ def main() -> int:
         .write.mode(args.mode)
         .option("compression", "snappy")
         .partitionBy("year_month")
-        .parquet(bronze_path)
+        .parquet(bronze_bulk_path)
     )
-    total_bronze_rows = spark.read.parquet(bronze_path).count()
+    total_bronze_rows = spark.read.parquet(bronze_bulk_path).count()
     print(
-        f"[csv_bulk_to_hdfs] Wrote canonical records (mode={args.mode}) to {bronze_path}; "
-        f"total Bronze rows={total_bronze_rows}"
+        f"[csv_bulk_to_hdfs] Wrote canonical records (mode={args.mode}) to {bronze_bulk_path}; "
+        f"total Bronze bulk rows={total_bronze_rows}"
     )
 
     if not args.skip_reference and args.reference_dir:

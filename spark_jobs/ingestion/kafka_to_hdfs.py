@@ -1,10 +1,11 @@
 """Bronze Archiver: Kafka -> HDFS Snappy Parquet (+ Kafka DLQ routing).
 
-Replaces the legacy per-row consumer.py that caused HDFS small-file explosions.
 Consumes JSON records from Kafka, routes malformed/invalid payloads to a
 Dead-Letter Queue (DLQ) topic, deduplicates valid events with event-time
 watermarking, and writes Snappy-compressed Parquet partitioned by
-year_month (yyyy-MM) with 60-second micro-batches and HDFS checkpointing.
+year_month (yyyy-MM) into /data/accidents/bronze/stream with 60-second
+micro-batches and HDFS checkpointing, isolating FileStreamSink's
+_spark_metadata from bulk-loaded Parquet files (ADR-009).
 """
 
 import argparse
@@ -63,7 +64,7 @@ def main() -> int:
         shuffle_partitions=int(os.environ.get("SPARK_SHUFFLE_PARTITIONS", "8")),
     )
 
-    bronze_path = f"{args.hdfs_uri.rstrip('/')}/data/accidents/bronze"
+    bronze_stream_path = f"{args.hdfs_uri.rstrip('/')}/data/accidents/bronze/stream"
     bronze_ckpt = f"{args.hdfs_uri.rstrip('/')}/checkpoints/kafka_to_hdfs"
     dlq_ckpt = f"{args.hdfs_uri.rstrip('/')}/checkpoints/kafka_to_dlq"
 
@@ -151,7 +152,7 @@ def main() -> int:
     bronze_query = (
         valid_df.writeStream.queryName("bronze_parquet_archiver")
         .format("parquet")
-        .option("path", bronze_path)
+        .option("path", bronze_stream_path)
         .option("checkpointLocation", bronze_ckpt)
         .option("compression", "snappy")
         .partitionBy("year_month")
@@ -161,7 +162,7 @@ def main() -> int:
     )
 
     print(
-        f"[kafka_to_hdfs] Started streaming: topic={args.topic} -> {bronze_path} "
+        f"[kafka_to_hdfs] Started streaming: topic={args.topic} -> {bronze_stream_path} "
         f"(dlq={args.dlq_topic}, trigger={args.trigger_seconds}s)"
     )
     spark.streams.awaitAnyTermination()

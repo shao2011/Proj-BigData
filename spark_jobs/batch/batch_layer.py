@@ -37,6 +37,7 @@ from common.schemas import STATES_DIM_SCHEMA, WEATHER_DIM_SCHEMA
 from common.transformations import (
     clean_and_enrich_df,
     create_spark_session,
+    read_bronze_df,
     write_df_to_cassandra,
 )
 
@@ -346,21 +347,14 @@ def main() -> int:
     )
     plans = []
 
-    # Read Bronze Parquet with optional Partition Pruning predicates
-    bronze_df = spark.read.parquet(bronze_path)
-    has_year_month = "year_month" in bronze_df.columns
-    if args.start_date:
-        if has_year_month:
-            bronze_df = bronze_df.filter(F.col("year_month") >= F.lit(args.start_date[:7]))
-        bronze_df = bronze_df.filter(F.col("event_date") >= F.lit(args.start_date))
-    if args.end_date:
-        if has_year_month:
-            bronze_df = bronze_df.filter(F.col("year_month") <= F.lit(args.end_date[:7]))
-        bronze_df = bronze_df.filter(F.col("event_date") <= F.lit(args.end_date))
-    if args.states:
-        state_list = [s.strip().upper() for s in args.states.split(",") if s.strip()]
-        if state_list:
-            bronze_df = bronze_df.filter(F.col("state").isin(state_list))
+    # Read Bronze Parquet (bulk + stream per ADR-009) with per-branch Partition Pruning predicates
+    bronze_df = read_bronze_df(
+        spark,
+        bronze_path,
+        start_date=args.start_date,
+        end_date=args.end_date,
+        states=args.states,
+    )
 
     _capture_explain(spark, bronze_df, "Bronze Read with Partition Pruning", plans)
 

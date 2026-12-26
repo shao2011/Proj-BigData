@@ -29,7 +29,7 @@ from batch.batch_layer import (
     load_dimension,
 )
 from common.schemas import STATES_DIM_SCHEMA, WEATHER_DIM_SCHEMA
-from common.transformations import clean_and_enrich_df
+from common.transformations import clean_and_enrich_df, read_bronze_df
 
 
 def build_state_risk_no_broadcast(silver_df, states_dim, weather_dim, plans, spark):
@@ -111,8 +111,7 @@ def main() -> int:
     app_id = spark.sparkContext.applicationId
 
     bronze_path = f"{args.hdfs_uri.rstrip('/')}/data/accidents/bronze"
-    # Bypass _spark_metadata FileStreamSinkLog written by kafka_to_hdfs.py so all 87 partitions (7.73M rows) are read
-    bronze_df = spark.read.option("basePath", bronze_path).parquet(f"{bronze_path}/year_month=*")
+    bronze_df = read_bronze_df(spark, bronze_path)
     plans = []
 
     silver_df = (

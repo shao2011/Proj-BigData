@@ -1,7 +1,7 @@
 """Shared SparkSession factory, UDF wrappers, and enrichment transformations."""
 
 import os
-from typing import Optional
+from typing import List, Optional, Sequence, Union
 
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as F
@@ -179,6 +179,124 @@ def clean_and_enrich_df(df: DataFrame) -> DataFrame:
         )
     )
     return cleaned
+
+
+def _hadoop_path_exists(spark: SparkSession, path_str: str) -> bool:
+    """Return True if a Hadoop/HDFS/file path exists via Spark's FileSystem API."""
+    try:
+        jvm = spark._jvm
+        hconf = spark._jsc.hadoopConfiguration()
+        jpath = jvm.org.apache.hadoop.fs.Path(path_str)
+        fs = jpath.getFileSystem(hconf)
+        return bool(fs.exists(jpath))
+    except Exception:
+        return False
+
+
+def _try_read_parquet_branch(spark: SparkSession, path_str: str) -> Optional[DataFrame]:
+    """Read a Parquet directory branch, returning None if missing or empty."""
+    if not _hadoop_path_exists(spark, path_str):
+        return None
+    try:
+        jvm = spark._jvm
+        hconf = spark._jsc.hadoopConfiguration()
+        jpath = jvm.org.apache.hadoop.fs.Path(path_str)
+        fs = jpath.getFileSystem(hconf)
+        statuses = fs.listStatus(jpath)
+        if not statuses or len(statuses) == 0:
+            return None
+        df = spark.read.parquet(path_str)
+        if not df.columns:
+            return None
+        return df
+    except Exception as exc:
+        msg = str(exc)
+        empty_markers = (
+            "Unable to infer schema",
+            "Path does not exist",
+            "is not a Parquet file",
+            "no files",
+        )
+        if any(marker.lower() in msg.lower() for marker in empty_markers):
+            return None
+        raise
+
+
+def _apply_bronze_filters(
+    df: DataFrame,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    states: Optional[Union[str, Sequence[str]]] = None,
+) -> DataFrame:
+    """Push year_month partition filters and event_date/state predicates onto a DataFrame."""
+    has_year_month = "year_month" in df.columns
+    if start_date:
+        if has_year_month:
+            df = df.filter(F.col("year_month") >= F.lit(start_date[:7]))
+        df = df.filter(F.col("event_date") >= F.lit(start_date))
+    if end_date:
+        if has_year_month:
+            df = df.filter(F.col("year_month") <= F.lit(end_date[:7]))
+        df = df.filter(F.col("event_date") <= F.lit(end_date))
+    if states:
+        if isinstance(states, str):
+            state_list = [s.strip().upper() for s in states.split(",") if s.strip()]
+        else:
+            state_list = [str(s).strip().upper() for s in states if str(s).strip()]
+        if state_list:
+            df = df.filter(F.col("state").isin(state_list))
+    return df
+
+
+def read_bronze_df(
+    spark: SparkSession,
+    bronze_path: str,
+    start_date: Optional[str] = None,
+    end_date: Optional[str] = None,
+    states: Optional[Union[str, Sequence[str]]] = None,
+) -> DataFrame:
+    """Safely read Bronze Parquet from separated bulk/ and stream/ directories (ADR-009).
+
+    Applies Partition Pruning (year_month) and Predicate Pushdown (event_date, state)
+    to each branch independently before combining with unionByName(allowMissingColumns=True).
+    Falls back to reading bronze_path directly if neither bulk/ nor stream/ exists.
+    """
+    root = bronze_path.rstrip("/")
+    bulk_path = f"{root}/bulk"
+    stream_path = f"{root}/stream"
+
+    bulk_exists = _hadoop_path_exists(spark, bulk_path)
+    stream_exists = _hadoop_path_exists(spark, stream_path)
+
+    if not bulk_exists and not stream_exists:
+        df = spark.read.parquet(root)
+        return _apply_bronze_filters(df, start_date=start_date, end_date=end_date, states=states)
+
+    branches: List[DataFrame] = []
+    if bulk_exists:
+        bulk_df = _try_read_parquet_branch(spark, bulk_path)
+        if bulk_df is not None:
+            branches.append(
+                _apply_bronze_filters(
+                    bulk_df, start_date=start_date, end_date=end_date, states=states
+                )
+            )
+    if stream_exists:
+        stream_df = _try_read_parquet_branch(spark, stream_path)
+        if stream_df is not None:
+            branches.append(
+                _apply_bronze_filters(
+                    stream_df, start_date=start_date, end_date=end_date, states=states
+                )
+            )
+
+    if not branches:
+        raise ValueError(f"No readable Parquet data found under Bronze path: {root}")
+
+    combined = branches[0]
+    for other in branches[1:]:
+        combined = combined.unionByName(other, allowMissingColumns=True)
+    return combined
 
 
 def write_df_to_cassandra(df: DataFrame, keyspace: str, table: str) -> None:

@@ -4,7 +4,9 @@ import csv
 import os
 import sys
 import tempfile
+import types
 import unittest
+from unittest.mock import MagicMock
 
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 SPARK_JOBS_DIR = os.path.join(PROJECT_ROOT, "spark_jobs")
@@ -122,6 +124,174 @@ class TestDataAmplifier(unittest.TestCase):
                 self.assertEqual(len(rows), 33)
                 ids = [r["ID"] for r in rows]
                 self.assertEqual(len(set(ids)), 33)
+
+
+def _load_transformations_with_mock_pyspark():
+    """Import common.transformations on hosts without pyspark using lightweight stubs."""
+    injected = {}
+    if "pyspark" not in sys.modules:
+        pyspark_mod = types.ModuleType("pyspark")
+        sql_mod = types.ModuleType("pyspark.sql")
+        types_mod = types.ModuleType("pyspark.sql.types")
+        funcs_mod = types.ModuleType("pyspark.sql.functions")
+
+        sql_mod.DataFrame = object
+        sql_mod.SparkSession = object
+        funcs_mod.udf = lambda returnType=None: (lambda fn: fn)
+        funcs_mod.col = lambda name: ("col", name)
+        funcs_mod.lit = lambda val: ("lit", val)
+
+        for tname in ("DoubleType", "IntegerType", "StringType", "StructField", "StructType"):
+            setattr(types_mod, tname, MagicMock())
+
+        sql_mod.functions = funcs_mod
+        sql_mod.types = types_mod
+        pyspark_mod.sql = sql_mod
+
+        for name, mod in (
+            ("pyspark", pyspark_mod),
+            ("pyspark.sql", sql_mod),
+            ("pyspark.sql.types", types_mod),
+            ("pyspark.sql.functions", funcs_mod),
+        ):
+            injected[name] = mod
+            sys.modules[name] = mod
+
+    try:
+        sys.modules.pop("common.transformations", None)
+        import common.transformations as trans_mod
+        return trans_mod
+    finally:
+        # Leave stubs only during import if needed; restore clean sys.modules afterwards
+        for name in injected:
+            sys.modules.pop(name, None)
+
+
+class _FakeCol:
+    def __init__(self, name):
+        self.name = name
+
+    def __ge__(self, other):
+        return (self.name, ">=", other)
+
+    def __le__(self, other):
+        return (self.name, "<=", other)
+
+    def isin(self, values):
+        return (self.name, "IN", tuple(values))
+
+
+class _FakeDF:
+    def __init__(self, name, columns):
+        self.name = name
+        self.columns = list(columns)
+        self.filters = []
+        self.unions = []
+
+    def filter(self, cond):
+        self.filters.append(cond)
+        return self
+
+    def unionByName(self, other, allowMissingColumns=False):
+        self.unions.append((other.name, allowMissingColumns))
+        return self
+
+
+class TestReadBronzeDf(unittest.TestCase):
+    def setUp(self):
+        self.trans = _load_transformations_with_mock_pyspark()
+        self.orig_F = self.trans.F
+        self.trans.F = types.SimpleNamespace(
+            col=lambda name: _FakeCol(name),
+            lit=lambda val: val,
+        )
+
+    def tearDown(self):
+        self.trans.F = self.orig_F
+
+    def _make_spark(self, existing_paths, dir_entries, read_map):
+        spark = MagicMock()
+        fs = MagicMock()
+        fs.exists.side_effect = lambda jpath: jpath.value in existing_paths
+        fs.listStatus.side_effect = lambda jpath: dir_entries.get(jpath.value, [])
+
+        class _FakePath:
+            def __init__(self, p):
+                self.value = p
+
+            def getFileSystem(self, _hconf):
+                return fs
+
+        spark._jvm.org.apache.hadoop.fs.Path = _FakePath
+        spark._jsc.hadoopConfiguration.return_value = object()
+
+        def _fake_parquet(path):
+            val = read_map[path]
+            if isinstance(val, Exception):
+                raise val
+            return val
+
+        spark.read.parquet.side_effect = _fake_parquet
+        return spark
+
+    def test_reads_both_bulk_and_stream_with_filters_pushed_per_branch(self):
+        base = "hdfs://hdfs-namenode:9000/data/accidents/bronze"
+        bulk_df = _FakeDF("bulk", ["id", "event_date", "year_month", "state"])
+        stream_df = _FakeDF("stream", ["id", "event_date", "year_month", "state", "extra"])
+        spark = self._make_spark(
+            existing_paths={f"{base}/bulk", f"{base}/stream"},
+            dir_entries={f"{base}/bulk": ["year_month=2022-09"], f"{base}/stream": ["_spark_metadata", "year_month=2026-12"]},
+            read_map={f"{base}/bulk": bulk_df, f"{base}/stream": stream_df},
+        )
+        res = self.trans.read_bronze_df(
+            spark, base, start_date="2022-09-01", end_date="2022-09-30", states="ca, tx"
+        )
+        self.assertIs(res, bulk_df)
+        self.assertEqual(bulk_df.unions, [("stream", True)])
+        expected_filters = [
+            ("year_month", ">=", "2022-09"),
+            ("event_date", ">=", "2022-09-01"),
+            ("year_month", "<=", "2022-09"),
+            ("event_date", "<=", "2022-09-30"),
+            ("state", "IN", ("CA", "TX")),
+        ]
+        self.assertEqual(bulk_df.filters, expected_filters)
+        self.assertEqual(stream_df.filters, expected_filters)
+
+    def test_skips_empty_stream_branch(self):
+        base = "hdfs://hdfs-namenode:9000/data/accidents/bronze"
+        bulk_df = _FakeDF("bulk", ["id", "event_date", "year_month", "state"])
+        spark = self._make_spark(
+            existing_paths={f"{base}/bulk", f"{base}/stream"},
+            dir_entries={f"{base}/bulk": ["year_month=2022-09"], f"{base}/stream": ["_spark_metadata"]},
+            read_map={f"{base}/bulk": bulk_df, f"{base}/stream": RuntimeError("Unable to infer schema for Parquet")},
+        )
+        res = self.trans.read_bronze_df(spark, base)
+        self.assertIs(res, bulk_df)
+        self.assertEqual(bulk_df.unions, [])
+
+    def test_stream_only_branch(self):
+        base = "hdfs://hdfs-namenode:9000/data/accidents/bronze"
+        stream_df = _FakeDF("stream", ["id", "event_date", "year_month", "state"])
+        spark = self._make_spark(
+            existing_paths={f"{base}/stream"},
+            dir_entries={f"{base}/stream": ["year_month=2026-12"]},
+            read_map={f"{base}/stream": stream_df},
+        )
+        res = self.trans.read_bronze_df(spark, base)
+        self.assertIs(res, stream_df)
+
+    def test_legacy_fallback_when_no_bulk_or_stream_subdirs(self):
+        base = "hdfs://hdfs-namenode:9000/data/accidents/bronze"
+        legacy_df = _FakeDF("legacy", ["id", "event_date", "year_month", "state"])
+        spark = self._make_spark(
+            existing_paths={base},
+            dir_entries={},
+            read_map={base: legacy_df},
+        )
+        res = self.trans.read_bronze_df(spark, base, states=["ca"])
+        self.assertIs(res, legacy_df)
+        self.assertEqual(legacy_df.filters, [("state", "IN", ("CA",))])
 
 
 if __name__ == "__main__":

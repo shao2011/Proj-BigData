@@ -7,7 +7,7 @@
 
 ## 1. Quy tắc An toàn Vận hành Cụm
 
-- Chỉ làm việc trong `/home4/haons/Proj-BigDataStorProc/project/` (giữ `/home4/haons/Proj-BigDataStorProc/bigdata` ở chế độ read-only); tuân thủ [DOC_STANDARDS.md](../DOC_STANDARDS.md).
+- Chỉ làm việc trong phạm vi `project/`; tuân thủ [DOC_STANDARDS.md](../DOC_STANDARDS.md).
 - **KHÔNG xóa hay nạp lại HDFS Bronze 7,73M dòng** (chỉ đọc từ dữ liệu sẵn có).
 - **Cô lập thử nghiệm:** Với `B1`, `B4`, `B6`, ưu tiên dùng **topic / bảng / keyspace test riêng** (hoặc khôi phục đúng cấu hình chuẩn `v1.6` ngay sau khi đo xong và dọn tài nguyên tạm).
 - **Dừng 2 job streaming nền** (`kafka_to_hdfs.py`, `speed_layer.py`) trước khi chạy các benchmark nặng về Spark/HDFS (`B2`, `B5`) để giải phóng toàn bộ CPU/RAM; bật lại sau khi hoàn tất.
@@ -125,13 +125,13 @@
 
 ```text
 Hãy đọc kỹ các tệp sau trước khi thực hiện:
-- /home4/haons/Proj-BigDataStorProc/project/docs/benchmarks/BENCHMARK_TUNING_PLAN.md
-- /home4/haons/Proj-BigDataStorProc/project/docs/benchmarks/README.md
-- /home4/haons/Proj-BigDataStorProc/project/docs/design/06-BASELINE-AND-TUNING.md
-- /home4/haons/Proj-BigDataStorProc/project/docs/DOC_STANDARDS.md
+- project/docs/benchmarks/BENCHMARK_TUNING_PLAN.md
+- project/docs/benchmarks/README.md
+- project/docs/design/06-BASELINE-AND-TUNING.md
+- project/docs/DOC_STANDARDS.md
 
 Quy tắc bắt buộc:
-- Giữ nguyên /home4/haons/Proj-BigDataStorProc/bigdata (read-only), chỉ làm việc trong /home4/haons/Proj-BigDataStorProc/project/.
+- Chỉ làm việc trong thư mục project/.
 - KHÔNG xóa hay nạp lại HDFS Bronze 7,73M dòng.
 - Dùng topic/bảng/keyspace/checkpoint test tạm cho B1, B3, B4, B6 và dọn sạch + khôi phục cụm về đúng cấu hình chuẩn v1.6 sau khi hoàn tất.
 - Dừng 2 job streaming nền trước khi chạy B2, B5 và bật lại khi chạy B3, B4 hoặc sau khi xong.

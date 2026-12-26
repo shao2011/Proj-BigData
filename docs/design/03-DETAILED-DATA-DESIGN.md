@@ -22,7 +22,8 @@ Mỗi thông điệp lỗi đẩy sang topic DLQ gồm 6 trường: `raw_value` 
 
 | Vùng lưu trữ | Đường dẫn logic trên HDFS | Định dạng & Nén | Chiến lược Phân vùng / Phân phối | Mục đích |
 |---|---|---|---|---|
-| **Bronze** | `/data/accidents/bronze` | Parquet + Snappy | Partition theo `year_month` (`yyyy-MM`, 87 tháng; `ADR-007`); giữ `event_date`, `state` làm cột Parquet | Lưu bất biến gần thô; chống *Small Files* & hỗ trợ *Partition/Column Pruning* |
+| **Bronze (Bulk)** | `/data/accidents/bronze/bulk` | Parquet + Snappy | Partition theo `year_month` (`yyyy-MM`, 87 tháng; `ADR-007`); không chứa `_spark_metadata` (`ADR-009`) | Lưu bất biến dữ liệu lịch sử / backfill; chống *Small Files* & hỗ trợ *Partition/Column Pruning* |
+| **Bronze (Stream)** | `/data/accidents/bronze/stream` | Parquet + Snappy | Partition theo `year_month`; cô lập `_spark_metadata` của `FileStreamSink` (`ADR-009`) | Lưu bất biến micro-batch từ Kafka; downstream Batch/ML đọc hợp nhất cả `bulk` và `stream` kèm đẩy bộ lọc xuống từng nhánh |
 | **Silver** | `/data/accidents/silver` | Parquet + Snappy | Partition theo `year_month` (`ADR-007`); *hash repartition* theo `state` trong bộ nhớ trước tổng hợp/join | Dữ liệu sạch + UDF features dùng chung cho Batch & ML |
 | **Reference** | `/data/reference/*` | CSV (1 file/bảng) | Kích thước nhỏ (51 bang; ~46 loại thời tiết) | Phục vụ *Broadcast Hash Join* |
 | **Checkpoints** | `/checkpoints/{kafka_to_hdfs, kafka_to_dlq, speed_layer/*}` | Spark Checkpoint | Theo từng streaming query | Lưu Kafka offset & State Store cho *exactly-once* |

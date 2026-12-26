@@ -3,7 +3,7 @@
 Hệ thống xử lý, dự đoán rủi ro và phân tích dữ liệu lớn **end-to-end** theo mô hình **Lambda Architecture** (Kafka → HDFS Bronze/Silver Lake + Spark Structured Streaming + Spark Batch + Spark MLlib → Cassandra Serving Layer → Trino → Apache Superset + Prometheus/Grafana).
 
 > **Bối cảnh & Yêu cầu theo dõi:**
-> - [Bối cảnh dự án (PROJECT_CONTEXT.md)](./docs/requirements/PROJECT_CONTEXT.md) — Dự án được nâng cấp trong `project/` từ prototype gốc `bigdata/` (giữ nguyên `bigdata/`).
+> - [Bối cảnh dự án (PROJECT_CONTEXT.md)](./docs/requirements/PROJECT_CONTEXT.md) — Bối cảnh môn học IT4931 và các quyết định chiến lược triển khai hệ thống.
 > - [Bảng yêu cầu FR / ML / NFR (REQUIREMENTS.md)](./docs/requirements/REQUIREMENTS.md) — Theo dõi chi tiết các yêu cầu của thầy giáo và yêu cầu riêng của nhóm.
 
 ---

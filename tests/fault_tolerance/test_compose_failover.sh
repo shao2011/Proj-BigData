@@ -67,7 +67,7 @@ echo "[failover] Kafka RTO=${KAFKA_RTO}s status=${KAFKA_STATUS}"
 
 echo ""
 echo "=== 2. HDFS DataNode Failover Test (dfs.replication=2) ==="
-SAMPLE_PARQUET=$(docker exec lambda-hdfs-namenode hdfs dfs -ls /data/accidents/bronze/year_month=2023-03 \
+SAMPLE_PARQUET=$(docker exec lambda-hdfs-namenode hdfs dfs -ls /data/accidents/bronze/bulk/year_month=2023-03 \
   | awk '/\.parquet$/ {print $NF; exit}')
 docker stop lambda-hdfs-datanode-2 >/dev/null
 echo "[failover] lambda-hdfs-datanode-2 stopped. Reading Bronze Parquet directly..."

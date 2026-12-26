@@ -4,12 +4,11 @@
 - **Môn học:** Lưu trữ và Xử lý Dữ liệu lớn (*Big Data Storage and Processing* — **IT4931**, SOICT / HUST).
 - **Bài toán lựa chọn:** Xây dựng hệ thống thu thập, lưu trữ phân tán, xử lý luồng/lô, dự đoán mức độ nghiêm trọng bằng Spark MLlib và trực quan hóa dữ liệu **Tai nạn Giao thông Hoa Kỳ (US Traffic Accidents)** theo **Kiến trúc Lambda**.
 
-## 2. Nguồn gốc & Quy tắc tổ chức thư mục
-- **`/home4/haons/Proj-BigDataStorProc/bigdata`:** Phiên bản prototype ban đầu còn dang dở (được kế thừa từ template cũ, mới có phần streaming thô, cụm HDFS đang bị comment, chưa có Batch Analytics hoàn chỉnh và còn lỗi thiết kế như `DROP TABLE` mỗi micro-batch, `local[*]`, small-files problem). **Giữ nguyên thư mục này làm mốc tham chiếu (read-only).**
-- **`/home4/haons/Proj-BigDataStorProc/project`:** Thư mục làm việc chính thức. Toàn bộ quá trình sửa lỗi, thiết kế lại kiến trúc, hoàn thiện mã nguồn, kiểm thử và viết tài liệu đều thực hiện tại đây.
-- **Tài liệu chuẩn của giảng viên:**
-  - Yêu cầu & hướng dẫn đồ án: `/home4/haons/Proj-BigDataStorProc/class-references/teacher-requirements` (`Projects.pdf`, `yêu cầu về project - web thầy.pdf`).
-  - Slide bài giảng môn học dùng làm tài liệu tham khảo kỹ thuật: `/home4/haons/Proj-BigDataStorProc/class-references/slides` (HDFS, Lambda/Kappa, NoSQL/CAP/Presto, Kafka, Spark, Spark Structured Streaming, Spark ML, Kubernetes…).
+## 2. Tổ chức Dự án & Tài liệu Tham khảo
+- **Cấu trúc thư mục chính (`project/`):** Toàn bộ mã nguồn pipeline phân tán, cấu hình Docker Compose / Kubernetes, kịch bản kiểm thử và bộ tài liệu thiết kế chuẩn SE đều được tổ chức tập trung tại đây.
+- **Tài liệu chuẩn của môn học:**
+  - Yêu cầu & hướng dẫn đồ án (`Projects.pdf`, hướng dẫn đồ án môn học).
+  - Slide bài giảng môn học IT4931 dùng làm tài liệu tham khảo kỹ thuật (HDFS, Lambda/Kappa, NoSQL/CAP/Presto, Kafka, Spark, Spark Structured Streaming, Spark ML, Kubernetes…).
 
 ## 3. Các quyết định chiến lược đã chốt (2026-12-06)
 

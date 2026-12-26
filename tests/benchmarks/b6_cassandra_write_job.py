@@ -30,9 +30,9 @@ def main() -> int:
     )
     spark.sparkContext.setLogLevel("WARN")
 
-    bronze_path = "hdfs://hdfs-namenode:9000/data/accidents/bronze"
+    bronze_path = "hdfs://hdfs-namenode:9000/data/accidents/bronze/bulk"
     df = (
-        spark.read.option("basePath", bronze_path).parquet(f"{bronze_path}/year_month=*")
+        spark.read.parquet(bronze_path)
         .filter(F.col("year_month").isin("2022-09", "2022-10", "2022-11", "2022-12"))
         .select(
             F.to_date(F.col("event_date")).alias("event_date"),

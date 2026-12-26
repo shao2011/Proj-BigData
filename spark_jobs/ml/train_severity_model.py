@@ -32,6 +32,7 @@ from common.logic import clean_feature_name
 from common.transformations import (
     clean_and_enrich_df,
     create_spark_session,
+    read_bronze_df,
     write_df_to_cassandra,
 )
 
@@ -126,7 +127,7 @@ def _load_input_df(spark, silver_path: str, bronze_path: str) -> DataFrame:
         return df
     except Exception:
         print(f"[train_severity_model] Falling back to Bronze dataset at {bronze_path}")
-        bronze_df = spark.read.parquet(bronze_path)
+        bronze_df = read_bronze_df(spark, bronze_path)
         return clean_and_enrich_df(bronze_df).dropDuplicates(["id"])
 
 

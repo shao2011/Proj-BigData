@@ -1,6 +1,6 @@
 # Đặc tả & Theo dõi Yêu cầu Hệ thống (Requirements Specification & Traceability)
 
-**Phiên bản:** `v1.6` | **Cập nhật:** `2026-12-25`  
+**Phiên bản:** `v1.7` | **Cập nhật:** `2026-12-26`  
 **Tài liệu liên quan:**
 - Bối cảnh & quyết định chiến lược: [PROJECT_CONTEXT.md](./PROJECT_CONTEXT.md)
 - Tài liệu gốc của thầy: `class-references/teacher-requirements/Projects.pdf`, `class-references/teacher-requirements/yêu cầu về project - web thầy.pdf`
@@ -24,7 +24,7 @@
 | Hệ thống | `SYS-01..05` | Pipeline end-to-end, Lambda, Stack chuẩn, Boundary, 2-phase Docker → K8s | Thầy + Nhóm | Phase 1 → 2 | `Implemented` (Phase 1) |
 | Chức năng | `FR-01..10` | Thu thập/DLQ, HDFS (Bronze/Silver/Model) + Cassandra (`rt_`/`batch_`/`ml_*`), Historical Bootstrapping/Backfill, Speed Layer, 6 nhóm Spark Batch, Anomaly Detection (backend), Trino Lambda Merge, Superset 13 charts (5 RT + 6 Batch + 2 ML); đã loại bỏ `FR-11` | Thầy + Nhóm | Phase 1 | `Implemented` |
 | Thuần ML | `ML-01..02` | Định nghĩa bài toán/đặc trưng/RF & GBT + `weightCol`, Đánh giá (`AUC-ROC`, `AUC-PR`, `Accuracy`, `F1`, `F1_pos`, Feature Importances) | Nhóm | Phase 1 | `Verified` (Full 7,73M) |
-| Phi chức năng | `NFR-01..08` | Docker phân tán (kể cả ML), Tối ưu Spark, Scalability `1→2→4`, Fault-Tolerance RF=2, Latency, Parquet & Schema Resilience, Monitoring, K8s Phase 2 | Thầy + Nhóm | Phase 1 → 2 | `Verified` (`NFR-03/04` Compose) / `Planned` (`NFR-08` K8s) |
+| Phi chức năng | `NFR-01..08` | Docker phân tán (kể cả ML), Tối ưu Spark, Scalability `1→2→4`, Fault-Tolerance RF=2, Latency, Parquet & Schema Resilience, Monitoring, K8s Phase 2 | Thầy + Nhóm | Phase 1 → 2 | `Verified` (`NFR-02..06` Compose) / `Planned` (`NFR-08` K8s) |
 | Mở rộng | `BACKLOG-01..03` | Full Kaggle multi-year, Kubernetes/Minikube, Đánh giá crawl dữ liệu ngoài | Nhóm | Phase 2 | `Planned (Phase 2)` |
 
 ---
@@ -57,7 +57,7 @@
 - **`SYS-04` — Bài toán, Phạm vi Dữ liệu & Ranh giới Thư mục:**
   - **Mô tả chi tiết:** Xây dựng **Hệ thống Lưu trữ, Giám sát Thời gian thực, Phân tích và Dự đoán Rủi ro Tai nạn Giao thông Hoa Kỳ (US Traffic Accidents)**.
   - **Nguồn dữ liệu Giai đoạn 1:** Bộ dữ liệu **Kaggle US Traffic Accidents** (`sobhanmoosavi/us-accidents`, 46 thuộc tính về vị trí, thời gian, mức độ nghiêm trọng `Severity 1..4`, thời tiết, hạ tầng đường bộ) — dùng `data/sample/2022-09-06.csv` khi dev nhanh và nạp file đầy đủ (`US_Accidents_March23.csv`, ~7.7 triệu dòng) khi kiểm thử quy mô lớn — kết hợp 2 bảng chiều tĩnh có độ phủ 100% ([us_states_dim.csv](../../data/reference/us_states_dim.csv), [weather_severity_dim.csv](../../data/reference/weather_severity_dim.csv)).
-  - **Ranh giới làm việc:** Giữ nguyên thư mục prototype gốc `bigdata/` (read-only); toàn bộ phát triển, sửa lỗi và mở rộng thực hiện trong `project/`.
+  - **Phạm vi triển khai:** Toàn bộ mã nguồn, cấu hình hạ tầng, kiểm thử và tài liệu được quản lý nhất quán trong `project/`.
   - **Nguồn gốc:** Nhóm đề xuất | **Giai đoạn:** Phase 1 | **Trạng thái:** `Implemented`
 
 - **`SYS-05` — Lộ trình Triển khai Hai Giai đoạn (Docker Compose trước → Kubernetes sau):**
@@ -83,8 +83,9 @@
   - *Vế Business (WHAT):* Lưu trữ bất biến toàn bộ dữ liệu gốc lịch sử phục vụ tái xử lý (*reprocessing*), lưu trữ mô hình ML đã huấn luyện để tái sử dụng, và duy trì kho dữ liệu tổng hợp độ trễ thấp phục vụ truy vấn & Dashboard.
   - *Vế Technical (HOW):*
     - Toàn bộ dữ liệu gốc bất biến (*Bronze*) và dữ liệu đã làm sạch (*Silver*) được lưu trên **HDFS** dưới dạng **Parquet nén Snappy**, phân vùng theo `year_month` (`yyyy-MM`, 87 tháng theo `ADR-007`) kết hợp giữ `event_date` và `state` làm cột Parquet để phục vụ *partition pruning* và chống bùng nổ thư mục nhỏ trên tập 7,73 triệu dòng.
+    - Tầng Bronze được tách thành hai đường dẫn vật lý `/data/accidents/bronze/bulk` (nạp lịch sử/backfill) và `/data/accidents/bronze/stream` (`FileStreamSink` micro-batch) nhằm cô lập hoàn toàn `_spark_metadata` (`ADR-009`).
     - Lưu trữ artifact mô hình MLlib đã huấn luyện (`PipelineModel`) trên HDFS tại `${HDFS_URI}/models/severity_rf_model`.
-    - Khắc phục triệt để bài toán **Small Files Problem** của bản `bigdata/` cũ (không khởi tạo Spark để ghi từng dòng CSV thành 1 thư mục riêng).
+    - Triệt tiêu bài toán **Small Files Problem** bằng cơ chế gom micro-batch Snappy Parquet thay vì ghi từng dòng CSV thành thư mục riêng.
     - Các góc nhìn tổng hợp (**5 bảng `rt_*`**, **6 bảng `batch_*`**, **2 bảng phục vụ đánh giá & giải thích ML: `ml_model_metrics`, `ml_feature_importance`**, và **`batch_metadata`**) được lưu trên **Cassandra** tối ưu theo mẫu truy vấn đọc.
   - **Nguồn gốc:** Thầy (bắt buộc) + Nhóm (khắc phục lỗi cũ & lưu trữ ML artifacts) | **Giai đoạn:** Phase 1 | **Trạng thái:** `Implemented`
   - **Nghiệm thu:** [kafka_to_hdfs.py](../../spark_jobs/ingestion/kafka_to_hdfs.py), [train_severity_model.py](../../spark_jobs/ml/train_severity_model.py), [schema.cql](../../cassandra/schema.cql)
@@ -99,7 +100,7 @@
 
 - **`FR-04` `[Technical-Requirement]` — Xử lý Luồng với Spark Structured Streaming (Speed Layer):**
   - **Mục tiêu nghiệp vụ (WHAT):** Tính toán liên tục các chỉ số tai nạn và điểm nóng gần thời gian thực theo cửa sổ phút.
-  - **Yêu cầu kỹ thuật môn học (HOW):** Đọc stream từ Kafka, áp dụng đúng chế độ `outputMode("update")`, dùng **event-time watermarking** (`10 minutes`) để xử lý dữ liệu đến trễ, khử trùng lặp có giới hạn state (`dropDuplicates(["id", "event_ts"])`), bật **HDFS checkpointing**, và ghi **idempotent upsert** vào Cassandra qua `spark-cassandra-connector` (loại bỏ hoàn toàn lỗi `DROP TABLE` mỗi 50s trong `bigdata/`).
+  - **Yêu cầu kỹ thuật môn học (HOW):** Đọc stream từ Kafka, áp dụng đúng chế độ `outputMode("update")`, dùng **event-time watermarking** (`10 minutes`) để xử lý dữ liệu đến trễ, khử trùng lặp có giới hạn state (`dropDuplicates(["id", "event_ts"])`), bật **HDFS checkpointing**, và ghi **idempotent upsert** vào Cassandra qua `spark-cassandra-connector` (không sử dụng `DROP TABLE` trong micro-batch).
   - **Nguồn gốc:** Thầy (bắt buộc — nhóm kỹ năng Spark #5) | **Giai đoạn:** Phase 1 | **Trạng thái:** `Implemented`
   - **Nghiệm thu:** [speed_layer.py](../../spark_jobs/streaming/speed_layer.py)
 
@@ -225,7 +226,7 @@
 
 - **`NFR-05` — Độ trễ Xử lý Luồng, Giới hạn State & Exactly-Once:**
   - **Mô tả chi tiết:** Độ trễ end-to-end từ Kafka qua Speed Layer tới Cassandra đạt **≤ 30–60 giây** (trigger 30s); bộ nhớ state của Spark Streaming bị chặn an toàn bằng `withWatermark("event_ts", "10 minutes")` (tránh OOM khi chạy dài ngày); kết hợp HDFS checkpoint + idempotent Cassandra upsert đảm bảo ngữ nghĩa *end-to-end exactly-once*.
-  - **Nguồn gốc:** Thầy (yêu cầu state/exactly-once) + Nhóm (chỉ tiêu ≤ 30–60s) | **Giai đoạn:** Phase 1 | **Trạng thái:** `Implemented`
+  - **Nguồn gốc:** Thầy (yêu cầu state/exactly-once) + Nhóm (chỉ tiêu ≤ 30–60s) | **Giai đoạn:** Phase 1 | **Trạng thái:** `Verified` (`B3` / `EXP-007` — `8/8 PASS` SLO `≤ 60s` tới `2.000 msg/s`, `e2e p95 = 25,94s`, State RAM `458,2 MB`)
 
 - **`NFR-06` — Hiệu quả Lưu trữ, Độ bền Schema (kể cả Inference) & Tương thích Môi trường:**
   - **Mô tả chi tiết:**

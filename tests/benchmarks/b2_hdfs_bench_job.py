@@ -34,7 +34,7 @@ def main() -> int:
     )
     spark.sparkContext.setLogLevel("WARN")
     app_id = spark.sparkContext.applicationId
-    bronze_path = "hdfs://hdfs-namenode:9000/data/accidents/bronze"
+    bronze_path = "hdfs://hdfs-namenode:9000/data/accidents/bronze/bulk"
 
     if args.task == "pruning":
         queries = [
@@ -44,11 +44,11 @@ def main() -> int:
             ("filter_event_date_only", (F.col("event_date") >= "2022-09-01") & (F.col("event_date") <= "2022-09-30")),
         ]
         results = []
-        # Warmup metadata cache lightly with schema read (bypass _spark_metadata via basePath + glob)
-        _ = spark.read.option("basePath", bronze_path).parquet(f"{bronze_path}/year_month=*").schema
+        # Warmup metadata cache lightly with schema read from bronze/bulk (ADR-009)
+        _ = spark.read.parquet(bronze_path).schema
         for name, cond in queries:
             spark.catalog.clearCache()
-            df = spark.read.option("basePath", bronze_path).parquet(f"{bronze_path}/year_month=*")
+            df = spark.read.parquet(bronze_path)
             if cond is not None:
                 df = df.filter(cond)
             plan_str = df._jdf.queryExecution().executedPlan().toString()
@@ -83,7 +83,7 @@ def main() -> int:
         codec = args.codec
         out_path = f"hdfs://hdfs-namenode:9000/tmp/bench_codec_{codec}"
         src = (
-            spark.read.option("basePath", bronze_path).parquet(f"{bronze_path}/year_month=*")
+            spark.read.parquet(bronze_path)
             .filter((F.col("year_month") >= "2022-01") & (F.col("year_month") <= "2022-12"))
         )
         t0 = time.time()

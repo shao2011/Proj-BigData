@@ -1,6 +1,6 @@
 # Phân chia Đóng góp & Thuyết trình Nhóm 4 Thành viên (IT4931)
 
-> **Phiên bản hệ thống:** `v1.6` (`EXP-004` + hoàn tất `B1–B7` / `EXP-005..EXP-011`) · **Dataset chuẩn:** Kaggle US Traffic Accidents (`7.728.394` dòng, `2,85 GiB` CSV, 87 tháng)  
+> **Phiên bản hệ thống:** `v1.7` (`EXP-004..EXP-011` + `ADR-009`) · **Dataset chuẩn:** Kaggle US Traffic Accidents (`7.728.394` dòng, `2,85 GiB` CSV, 87 tháng)  
 > **Nguyên tắc phân chia:** Mỗi thành viên nắm giữ trọn vẹn **3 trục** để bảo vệ độc lập và cân bằng: **(1) Thành phần & Mã nguồn**, **(2) Mã Requirements giải quyết**, và **(3) Số liệu Tuning & Đo đạc so sánh**.  
 > **Chi tiết số liệu benchmark:** Xem tại [benchmarks/README.md](./benchmarks/README.md) và [06-BASELINE-AND-TUNING.md](./design/06-BASELINE-AND-TUNING.md) *(kế hoạch gốc: [BENCHMARK_TUNING_PLAN.md](./benchmarks/BENCHMARK_TUNING_PLAN.md))*.
 
@@ -10,7 +10,7 @@
 
 | Thành viên | Vai trò / Mảng phụ trách | Requirements giải quyết | Tuning & Số liệu nổi bật (`EXP-000..EXP-011`) |
 |---|---|---|---|
-| **TV 1 (Leader)** | Kiến trúc Tổng thể, Ingestion (Kafka) & HDFS Data Lake | `SYS-01..04`, `FR-01`, `FR-02` *(HDFS)*, `FR-03`, `NFR-04` *(Kafka + HDFS)*, `NFR-06` *(Parquet)* | `ADR-007` (>100k → **87** thư mục), nén Bronze **-83,25%**, failover Kafka (`14,29s`) & HDFS (`3,61s`), **`B1`** (`snappy` **`76.825 msg/s`**, `RF=3` **`168/168 WRITE_OK`**) & **`B2`** (Pruning **`8,58x`**, `zstd` **`-55,7%`**). |
+| **TV 1 (Leader)** | Kiến trúc Tổng thể, Ingestion (Kafka) & HDFS Data Lake | `SYS-01..04`, `FR-01`, `FR-02` *(HDFS)*, `FR-03`, `NFR-04` *(Kafka + HDFS)*, `NFR-06` *(Parquet)* | `ADR-007` (>100k → **87** thư mục), `ADR-009` (`bronze/bulk` & `bronze/stream`), nén Bronze **-83,25%**, failover Kafka (`14,29s`) & HDFS (`3,61s`), **`B1`** (`snappy` **`76.825 msg/s`**, `RF=3` **`168/168 WRITE_OK`**) & **`B2`** (Pruning **`8,58x`**, `zstd` **`-55,7%`**). |
 | **TV 2** | Speed Layer (Spark Structured Streaming) & Cảnh báo Luồng | `FR-04`, `FR-08` *(Speed)*, `NFR-05` | 5/5 bảng `rt_*`, sửa *Average of Averages* (#4), **`B3`** (**`8/8 PASS`** SLO `≤60s` tới `2.000 msg/s`, WM `2m` giảm `35,5%` RAM) & **`B4`** (cảnh báo `1.126 → 12`, **`-98,93%`** / **`-100%`** nhiễu 1 vụ). |
 | **TV 3** | Batch Analytics, Spark Optimization & Spark MLlib | `FR-05`, `FR-06`, `FR-07`, `FR-08` *(Batch Z-score)*, `ML-01`, `ML-02`, `NFR-02`, `NFR-06` *(Schema)* | `EXP-001` (`1,66 GB → 0 MB` spill, **1,94x**), Z-score **`-85,64%`** nhiễu, `EXP-004` GBT (`AUC-PR=0,5268`, `pos_f1=0,5131`), **`B5`** (bỏ Cache **`+63,6%`**, bỏ Broadcast **`+9,2%`**, bỏ AQE **`+41,6%` tasks**). |
 | **TV 4** | Serving Layer (Cassandra, Trino), Superset BI & Hạ tầng / Kiểm thử | `SYS-05`, `FR-02` *(Cassandra)*, `FR-09`, `FR-10`, `NFR-01`, `NFR-03`, `NFR-04` *(Spark + Cassandra)*, `NFR-07`, `NFR-08` | Scalability `1→2→4` (**2,381x**), failover Spark (`5,71s`) & Cassandra (`10,81s`), `13/13` biểu đồ Superset, **`B6`** (`RF=3+QUORUM` **`20/20`** khi mất node) & **`B7`** (Trino **`1.248/1.248`**, `0,0%` lỗi, giữ `-Xmx2G`). |
@@ -21,10 +21,10 @@
 
 ### TV 1 (Leader) — Kiến trúc Tổng thể, Ingestion (Kafka) & HDFS Data Lake
 - **(1) Thành phần & Tài liệu / Mã nguồn nắm giữ:**
-  - Kiến trúc Lambda tổng thể, mô hình ELT/ETL/Zero-ETL và các quyết định thiết kế: [01-ARCHITECTURE-HLD.md](./design/01-ARCHITECTURE-HLD.md), [05-ADRS.md](./design/05-ADRS.md) (`ADR-001`, `ADR-002`, `ADR-007`).
+  - Kiến trúc Lambda tổng thể, mô hình ELT/ETL/Zero-ETL và các quyết định thiết kế: [01-ARCHITECTURE-HLD.md](./design/01-ARCHITECTURE-HLD.md), [05-ADRS.md](./design/05-ADRS.md) (`ADR-001`, `ADR-002`, `ADR-007`, `ADR-009`).
   - Thu thập luồng & cô lập lỗi DLQ: [producer.py](../producer/producer.py), [kafka_to_hdfs.py](../spark_jobs/ingestion/kafka_to_hdfs.py), cụm Kafka 3 brokers.
   - Nạp lô lịch sử (*Historical Bootstrapping & Backfill*): [csv_bulk_to_hdfs.py](../spark_jobs/ingestion/csv_bulk_to_hdfs.py).
-  - HDFS Data Lake (Bronze/Silver Parquet + Snappy, `year_month` partitioning).
+  - HDFS Data Lake (Bronze tách `bronze/bulk` & `bronze/stream` cô lập `_spark_metadata`, Silver Parquet + Snappy, `year_month` partitioning).
 - **(2) Requirements giải quyết:** `SYS-01`, `SYS-02`, `SYS-03`, `SYS-04`, `FR-01` *(Ingestion + DLQ)*, `FR-02` *(vế HDFS Lake)*, `FR-03`, `NFR-04` *(Kafka & HDFS)*, `NFR-06` *(hiệu quả nén Parquet)*.
 - **(3) Số liệu Tuning & Đo đạc:**
   - *Cơ sở `v1.6`:* Tối ưu phân vùng `ADR-007` (>100.000 thư mục `(event_date, state)` → **87 thư mục** `year_month`); nén CSV `2,85 GiB` → Bronze **`488,6–490,9 MB` (-83,25%)** (nạp `91s–134,5s`), Silver **`652,9 MB`**; Failover Kafka (`RTO = 14,29s`, `RPO = 0`) & HDFS (`RTO = 3,61s`, `RPO = 0`).
@@ -35,6 +35,7 @@
   2. Vì sao cần 2 đường nạp vào HDFS Bronze (Kafka Archiver vs Bulk Load bỏ qua Kafka)? Phân biệt *Bootstrapping*, *Backfill* và *Reprocessing*.
   3. Tại sao chiến lược phân vùng `(event_date, state)` gây áp lực nghiêm trọng lên RAM NameNode (*Small Files Problem*) và `year_month` khắc phục thế nào?
   4. Với Kafka `RF=2, min.insync.replicas=2`, điều gì xảy ra khi mất 1/3 broker — khác gì so với `RF=3, min.insync.replicas=2`?
+  5. Tại sao ghi chung Bulk Load và Structured Streaming `FileStreamSink` vào cùng thư mục Bronze lại gây lỗi ẩn dữ liệu do `_spark_metadata`, và `ADR-009` giải quyết triệt để như thế nào (kèm di chuyển metadata `O(1)` trên HDFS)?
 
 ---
 
@@ -67,7 +68,7 @@
     - `EXP-000 → EXP-001`: Khắc phục `SparkOutOfMemoryError` do skew bang `CA` (~1,74M dòng), giảm Batch `277,9s → 143,2s` (**1,94x**), triệt tiêu disk spill **`1,66 GB → 0 MB`**.
     - `EXP-004` Z-score: Giảm nhiễu `batch_anomaly_events` từ **`1.253.374` → `180.017` dòng (-85,64%)**.
     - `EXP-000 → EXP-004` MLlib: Chuyển từ `RF 50/8` (`F1_pos = 0,0171`) → `RF 100/12 + weightCol` (`F1_pos = 0,5030`, `986,3s`) → **`GBT 50/6 + weightCol`** (`AUC-ROC = 0,8151`, **`AUC-PR = 0,5268`**, **`pos_f1 = 0,5131`**, train nhanh gấp đôi RF tuned).
-  - *`B5` (`EXP-009` — Spark Ablation trên 7,73M dòng, `4W 4c/8G`):* Full `v1.6` = **`150,3s`** (`0 MB` spill); tắt **Cache `silver_df`** chậm thêm **`+63,57%`** (`245,9s`); tắt **Broadcast Join** chậm thêm **`+9,20%`** (`164,1s`); tắt **AQE** tăng số task **`+41,6%`** (`1.075 → 1.522`). Đồng thời phát hiện thực chiến bẫy `_spark_metadata` khi streaming & bulk load ghi chung Bronze (cần tách ở `v1.7`).
+  - *`B5` (`EXP-009` — Spark Ablation trên 7,73M dòng, `4W 4c/8G`):* Full `v1.6` = **`150,3s`** (`0 MB` spill); tắt **Cache `silver_df`** chậm thêm **`+63,57%`** (`245,9s`); tắt **Broadcast Join** chậm thêm **`+9,20%`** (`164,1s`); tắt **AQE** tăng số task **`+41,6%`** (`1.075 → 1.522`). Đồng thời phát hiện thực chiến bẫy `_spark_metadata` khi streaming & bulk load ghi chung Bronze (đã phối hợp xử lý dứt điểm ở `v1.7` qua `ADR-009` & `read_bronze_df`, 4 unit tests mới).
 - **Câu hỏi phản biện cần chuẩn bị:**
   1. Khi nào Catalyst chọn **Broadcast Hash Join**, khi nào dùng **Sort-Merge Join**? Vì sao phải đặt `hint("merge")` cho baseline Z-score?
   2. Vì sao `repartition(shuffle_partitions, "state", "year_month")` lại phá được data skew bang `CA` và đưa disk spill về `0 MB`?

@@ -17,9 +17,9 @@
 ---
 
 ### ADR-002: Lưu Bronze bằng Micro-batch Snappy Parquet thay cho Ghi từng dòng CSV lên HDFS
-- **Trạng thái:** Accepted *(khóa phân vùng được cập nhật bởi ADR-007)*
+- **Trạng thái:** Accepted *(khóa phân vùng cập nhật bởi ADR-007; tách đường dẫn `bulk`/`stream` cập nhật bởi ADR-009)*
 - **Truy vết:** `FR-02`, `NFR-06`
-- **Bối cảnh:** Bản prototype cũ dùng consumer khởi tạo Spark cho từng thông điệp Kafka để ghi một thư mục CSV riêng lẻ lên HDFS.
+- **Bối cảnh:** Khi lưu trực tiếp từng thông điệp Kafka thành một tệp/thư mục CSV riêng lẻ lên HDFS, hệ thống đối mặt bài toán *Small Files Problem* nghiêm trọng làm suy giảm hiệu năng NameNode và tốc độ đọc Batch.
 - **Các phương án & Đánh đổi:**
   - *Giữ ghi CSV từng dòng + job gộp định kỳ:* Vẫn gây *Small Files Problem* làm tràn RAM NameNode và tốn thêm job dọn dẹp phức tạp.
   - *Structured Streaming Micro-batch → Snappy Parquet phân vùng `(event_date, state)`:* Gom dữ liệu theo cửa sổ 60s, hỗ trợ *Partition & Column Pruning* và nén cột tự nhiên. Nhược điểm: độ trễ xuất hiện dữ liệu trên HDFS tối đa ~60s (hoàn toàn chấp nhận được vì Speed Layer đã phục vụ real-time).
@@ -31,7 +31,7 @@
 ### ADR-003: Dùng Idempotent Cassandra Upsert thay cho `DROP TABLE` mỗi Micro-Batch
 - **Trạng thái:** Accepted
 - **Truy vết:** `FR-04`, `FR-09`, `NFR-05`
-- **Bối cảnh:** Bản prototype cũ gọi `DROP TABLE` và `CREATE TABLE` lại toàn bộ bảng Cassandra trong mỗi lần chạy `foreachBatch`.
+- **Bối cảnh:** Nếu streaming job gọi `DROP TABLE` và `CREATE TABLE` lại bảng Cassandra trong mỗi lần chạy micro-batch, lịch sử các cửa sổ trước sẽ bị xóa và các truy vấn đồng thời từ Trino/Superset sẽ gặp lỗi gián đoạn.
 - **Các phương án & Đánh đổi:**
   - *`DROP/CREATE` mỗi batch:* Xóa sạch lịch sử các cửa sổ trước đó và gây lỗi mất metadata/bảng khi Trino & Superset truy vấn đồng thời.
   - *Idempotent Upsert qua Primary Key `(window_date, window_start, ...)` kết hợp `withWatermark` & HDFS Checkpoint:* Bảo toàn chuỗi thời gian, không gián đoạn truy vấn và cho phép chạy lại batch an toàn.
@@ -98,3 +98,15 @@
   - *Phương án B — Loại bỏ pha Batch Scoring, chốt `GBTClassifier` + `weightCol` và tập trung vào độ tin cậy mô hình (`auc_pr`, `pos_f1`) cùng Top-15 Feature Importances:* Vẫn giữ nguyên việc lưu `PipelineModel` lên HDFS để sẵn sàng mở rộng suy luận thời gian thực ở Giai đoạn 2, giảm độ phức tạp vận hành và phục vụ trực tiếp việc diễn giải yếu tố rủi ro cho người dùng cuối.
 - **Quyết định:** Chọn **Phương án B** (thay thế `ADR-006`).
 - **Hệ quả:** Tinh gọn còn **14 bảng Cassandra** (2 bảng `ml_*`) và **13 biểu đồ Superset**; mô hình đánh giá tập trung vào hai chỉ số nhạy với mất cân bằng lớp (`auc_pr`, `pos_f1`) và bảng xếp hạng đặc trưng sạch theo `run_id` mới nhất.
+
+---
+
+### ADR-009: Tách Đường dẫn Bronze (`bronze/bulk` và `bronze/stream`) để Cô lập `_spark_metadata` của `FileStreamSink`
+- **Trạng thái:** Accepted
+- **Truy vết:** `FR-02`, `FR-03`, `NFR-02`, `NFR-06`
+- **Bối cảnh:** Khi bộ nạp lịch sử (*bulk load* batch Parquet) và bộ lưu trữ luồng (*Structured Streaming `FileStreamSink`*) cùng ghi vào chung thư mục `/data/accidents/bronze`, Spark tạo thư mục `_spark_metadata` (`FileStreamSinkLog`). Trình đọc Parquet mặc định sẽ ưu tiên đọc danh sách tệp được đánh dấu trong `_spark_metadata`, khiến toàn bộ dữ liệu bulk (~7,73 triệu dòng) bị bỏ qua khỏi Batch/ML.
+- **Các phương án & Đánh đổi:**
+  - *Phương án A — Tách thành `/data/accidents/bronze/bulk` và `/data/accidents/bronze/stream`:* `_spark_metadata` chỉ nằm riêng trong `bronze/stream`. Tầng đọc hợp nhất downstream đọc an toàn từng nhánh (bỏ qua nhánh chưa tồn tại/rỗng; hỗ trợ fallback đọc thẳng gốc Bronze), đẩy bộ lọc phân vùng và vị từ xuống từng nhánh rồi hợp nhất cột linh hoạt. Ưu điểm: giữ trọn vẹn tính giao dịch của `FileStreamSink`, không bao giờ đọc nhầm tệp đang ghi dở, bảo toàn `Partition Pruning` và `Predicate Pushdown`. Nhược điểm: cần một lớp đọc hợp nhất thay vì một đường dẫn đơn.
+  - *Phương án B — Giữ chung thư mục và đọc bằng `basePath` + glob `year_month=*`:* Tránh di chuyển thư mục nhưng bỏ qua hoàn toàn `_spark_metadata`, mất đảm bảo giao dịch của Structured Streaming và có nguy cơ đọc tệp bán phần chưa commit khi job ghi đang chạy.
+- **Quyết định:** Chọn **Phương án A (tách `bronze/bulk` và `bronze/stream` kết hợp lớp đọc hợp nhất có đẩy bộ lọc xuống từng nhánh)**.
+- **Hệ quả:** Đảm bảo đọc đủ cả dữ liệu lịch sử bulk lẫn các micro-batch stream đã commit; giữ nguyên `PartitionFilters`/`PushedFilters` trên từng nhánh quét Parquet; trên cụm HDFS đang chạy chỉ cần di chuyển metadata các phân vùng `year_month=*` (~1 giây) mà không phải xóa hay nạp lại dữ liệu.

@@ -207,6 +207,33 @@ class TestProjectConsistency(unittest.TestCase):
         with open(trans_path, "r", encoding="utf-8") as handle:
             self.assertIn("spark.hadoop.dfs.replication", handle.read())
 
+    def test_adr009_bronze_bulk_stream_separation(self):
+        adrs_path = os.path.join(PROJECT_ROOT, "docs", "design", "05-ADRS.md")
+        with open(adrs_path, "r", encoding="utf-8") as handle:
+            self.assertIn("ADR-009", handle.read())
+
+        bulk_path = os.path.join(PROJECT_ROOT, "spark_jobs", "ingestion", "csv_bulk_to_hdfs.py")
+        with open(bulk_path, "r", encoding="utf-8") as handle:
+            self.assertIn("/data/accidents/bronze/bulk", handle.read())
+
+        stream_path = os.path.join(PROJECT_ROOT, "spark_jobs", "ingestion", "kafka_to_hdfs.py")
+        with open(stream_path, "r", encoding="utf-8") as handle:
+            self.assertIn("/data/accidents/bronze/stream", handle.read())
+
+        for rel_path in (
+            os.path.join("spark_jobs", "common", "transformations.py"),
+            os.path.join("spark_jobs", "batch", "batch_layer.py"),
+            os.path.join("spark_jobs", "ml", "train_severity_model.py"),
+        ):
+            fpath = os.path.join(PROJECT_ROOT, rel_path)
+            with open(fpath, "r", encoding="utf-8") as handle:
+                self.assertIn("read_bronze_df", handle.read(), f"Missing read_bronze_df in {rel_path}")
+
+        self.assertFalse(
+            os.path.exists(os.path.join(PROJECT_ROOT, "docs", "HANDOVER_STEP3.md")),
+            "Internal handover doc HANDOVER_STEP3.md should be removed",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

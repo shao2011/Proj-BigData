@@ -1,6 +1,6 @@
 # Bài học kinh nghiệm (Lessons Learned) — IT4931
 
-Tài liệu tổng hợp đầy đủ **11 nhóm bài học kinh nghiệm** theo đúng mẫu chuẩn của môn học, đúc kết trực tiếp từ quá trình nâng cấp hệ thống prototype `bigdata/` lên kiến trúc hoàn chỉnh trong `project/`.
+Tài liệu tổng hợp đầy đủ **11 nhóm bài học kinh nghiệm** theo đúng mẫu chuẩn của môn học, đúc kết trực tiếp từ quá trình thiết kế, triển khai và tối ưu hệ thống Lambda Architecture xử lý tai nạn giao thông Hoa Kỳ.
 
 ---
 
@@ -8,7 +8,7 @@ Tài liệu tổng hợp đầy đủ **11 nhóm bài học kinh nghiệm** theo
 
 #### Mô tả vấn đề
 - **Bối cảnh và nền tảng:** Dữ liệu US Traffic Accidents gồm 46 cột có nhiều trường bị khuyết (`NaN` ở `Precipitation(in)`, `Wind_Speed(mph)`, `City`, `Weather_Condition`), cộng thêm kịch bản thực tế có gói tin đến trễ (late-arriving events), gói tin lặp lại do cơ chế at-least-once của producer, và gói tin hỏng cấu trúc JSON.
-- **Thách thức gặp phải:** Ở phiên bản prototype `bigdata/`, `producer.py` chỉ đọc 4 cột và đẩy nguyên giá trị `NaN` của Pandas vào JSON (tạo JSON không hợp lệ theo chuẩn RFC 8259), đồng thời Spark streaming chưa có cơ chế xử lý gói tin lỗi hoặc bản ghi trùng lặp.
+- **Thách thức gặp phải:** Nếu producer chỉ đọc một vài cột thô và đẩy nguyên giá trị `NaN` vào JSON (tạo JSON không hợp lệ theo chuẩn RFC 8259), đồng thời tầng streaming chưa có cơ chế phân tách gói tin lỗi hoặc bản ghi trùng lặp, toàn bộ luồng rất dễ gián đoạn.
 - **Tác động đến hệ thống:** Gây lỗi parse ở Spark/Cassandra (đặc biệt khi trường khóa chính bị `null`/`NaN`), sai lệch số liệu đếm khi có duplicate, hoặc làm sập cả pipeline khi gặp 1 bản ghi hỏng.
 
 #### Cách tiếp cận đã thử
@@ -29,7 +29,7 @@ Tài liệu tổng hợp đầy đủ **11 nhóm bài học kinh nghiệm** theo
 
 #### Mô tả vấn đề
 - **Bối cảnh và nền tảng:** Batch Layer cần tính toán 6 bảng phân tích khác nhau (State Risk, City Hotspots, Hourly Trends, Severity Pivot, Road Feature Unpivot, Anomaly Detection) từ cùng một tập dữ liệu Silver.
-- **Thách thức gặp phải:** Nếu mỗi nhánh đọc lại từ đầu từ HDFS và chạy lại chuỗi UDF cleaning, toàn bộ job sẽ bị lặp lại I/O và CPU nhiều lần. Ngoài ra, ở `bigdata/batch/submit.py`, code cũ còn mắc lỗi `O(N^2)` khi union rồi ghi đè lại `full_df` trong vòng lặp, và `streaming.py` hardcode `.master("local[*]")` làm job không chạy trên cụm Worker.
+- **Thách thức gặp phải:** Nếu mỗi nhánh đọc lại từ đầu từ HDFS và chạy lại chuỗi UDF cleaning, toàn bộ job sẽ bị lặp lại I/O và CPU nhiều lần. Tương tự, việc union lặp lại trong vòng lặp gây độ phức tạp `O(N^2)` hoặc hardcode `.master("local[*]")` sẽ khiến ứng dụng không tận dụng được cụm Worker.
 - **Tác động đến hệ thống:** Lãng phí tài nguyên cụm Spark Worker, tăng thời gian chạy batch theo cấp số nhân, hoặc gây tràn bộ nhớ executor khi shuffle dữ liệu lớn.
 
 #### Cách tiếp cận đã thử
@@ -50,7 +50,7 @@ Tài liệu tổng hợp đầy đủ **11 nhóm bài học kinh nghiệm** theo
 
 #### Mô tả vấn đề
 - **Bối cảnh và nền tảng:** Speed Layer phải liên tục tổng hợp dữ liệu tai nạn từ Kafka và cập nhật vào Cassandra gần thời gian thực.
-- **Thách thức gặp phải:** Code cũ trong `bigdata/streaming/streaming.py` không có `withWatermark`, không có `checkpointLocation`, và gọi `DROP TABLE IF EXISTS` + `CREATE TABLE` trong mỗi micro-batch 50 giây.
+- **Thách thức gặp phải:** Nếu streaming job thiếu `withWatermark`, thiếu `checkpointLocation`, hoặc gọi `DROP TABLE IF EXISTS` + `CREATE TABLE` trong mỗi micro-batch, bộ nhớ state sẽ phình vô hạn, lịch sử các cửa sổ cũ bị xóa mất và không thể khôi phục offset khi container khởi động lại.
 - **Tác động đến hệ thống:** State lưu trữ trong bộ nhớ Spark tăng vô hạn theo thời gian (OOM crash khi chạy lâu), dữ liệu các cửa sổ cũ bị xóa mất sau mỗi batch, và không thể phục hồi offset Kafka khi pod khởi động lại.
 
 #### Cách tiếp cận đã thử
@@ -71,7 +71,7 @@ Tài liệu tổng hợp đầy đủ **11 nhóm bài học kinh nghiệm** theo
 
 #### Mô tả vấn đề
 - **Bối cảnh và nền tảng:** Dữ liệu từ Kafka cần được lưu trữ lâu dài trên HDFS cho Batch Layer.
-- **Thách thức gặp phải:** Code cũ `bigdata/consumer/consumer.py` khởi tạo SparkSession cho **mỗi 1 bản ghi Kafka** và ghi thành **1 thư mục CSV riêng lẻ** trên HDFS.
+- **Thách thức gặp phải:** Nếu consumer khởi tạo SparkSession cho **mỗi 1 bản ghi Kafka** và ghi thành **1 thư mục CSV riêng lẻ** trên HDFS, hệ thống sẽ rơi vào *Small Files Problem*. Ngoài ra, ở `v1.6`, việc để cả *bulk load* batch và *Structured Streaming `FileStreamSink`* cùng ghi chung vào `/data/accidents/bronze` khiến Spark tạo thư mục `_spark_metadata`, làm trình đọc Parquet mặc định chỉ thấy các tệp streaming và bỏ qua toàn bộ 7,73 triệu dòng bulk.
 - **Tác động đến hệ thống:** Tạo ra hàng trăm nghìn file nhỏ trên HDFS, làm cạn kiệt bộ nhớ NameNode (mỗi block/file tốn ~150 bytes metadata trong RAM NameNode) và làm chậm thảm hại bước đọc Batch do chi phí mở đóng file quá lớn.
 
 #### Cách tiếp cận đã thử
@@ -82,9 +82,11 @@ Tài liệu tổng hợp đầy đủ **11 nhóm bài học kinh nghiệm** theo
 - Thay thế hoàn toàn `consumer.py` bằng `spark_jobs/ingestion/kafka_to_hdfs.py` chạy micro-batch 60 giây.
 - Gom nhóm dữ liệu theo `repartition(F.col("year_month"))` và lưu dưới dạng **Parquet nén Snappy**, phân vùng theo `partitionBy("year_month")` (`ADR-007` — 87 tháng thay vì > 100.000 thư mục `(event_date, state)`), đồng thời đồng bộ `spark.hadoop.dfs.replication=2`. Kết quả thực nghiệm trên 7.728.394 dòng: CSV `2,85 GiB` nén xuống còn `488,6 MB` (**giảm 83,25% dung lượng**).
 - Chuẩn hóa parser timestamp (`parse_timestamp_col`) để xử lý chuỗi nanosecond (`2022-02-09 18:55:00.000000000`) trong tập full Kaggle mà không gặp `SparkUpgradeException` trên Spark 3.5.
+- Xử lý triệt để xung đột `_spark_metadata` trong `v1.7` (`ADR-009`) bằng cách tách đường dẫn ghi thành `/data/accidents/bronze/bulk` (batch/backfill) và `/data/accidents/bronze/stream` (`FileStreamSink`), kết hợp helper `read_bronze_df` đẩy bộ lọc `year_month`, `event_date`, `state` xuống từng nhánh trước khi `unionByName(..., allowMissingColumns=True)`.
 
 #### Điểm rút ra
 - Parquet + Snappy + phân vùng hợp lý (không quá nhỏ, tránh over-partitioning) giúp vừa giải quyết triệt để bài toán Small Files trên NameNode, vừa hỗ trợ **Column Pruning** và **Partition Pruning** cho Spark Batch.
+- Không bao giờ ghi trộn đầu ra *batch Parquet* với *Structured Streaming `FileStreamSink`* vào cùng một thư mục trên Data Lake; luôn cô lập nhánh `stream/` để giữ trọn đảm bảo giao dịch của `_spark_metadata`.
 
 ---
 
@@ -92,7 +94,7 @@ Tài liệu tổng hợp đầy đủ **11 nhóm bài học kinh nghiệm** theo
 
 #### Mô tả vấn đề
 - **Bối cảnh và nền tảng:** Hệ thống tích hợp 7 công nghệ khác nhau (Producer, Kafka, HDFS, Spark, Cassandra, Trino, Superset).
-- **Thách thức gặp phải:** Trong bản `bigdata/` cũ, tên topic Kafka bị lệch hoa/thường (`TrafficAccident` vs `trafficaccident`), cấu hình seed Cassandra bị sai tên service (`cassandra-node` vs `cassandra`), bảng `weather_sample_count` lệch tên cột (`window` vs `time_bucket`) với Superset, và script chứa đường dẫn cá nhân (`/home/hainn14/...`).
+- **Thách thức gặp phải:** Khi nhiều dịch vụ cấu hình thủ công độc lập, rất dễ phát sinh lệch tên topic Kafka (hoa/thường), sai tên service seed Cassandra, lệch tên cột giữa bảng Cassandra và Superset, hoặc rò rỉ đường dẫn máy cá nhân vào script triển khai.
 - **Tác động đến hệ thống:** Dịch vụ không tìm thấy nhau hoặc crash lúc runtime khi tích hợp toàn tuyến.
 
 #### Cách tiếp cận đã thử
@@ -134,7 +136,7 @@ Tài liệu tổng hợp đầy đủ **11 nhóm bài học kinh nghiệm** theo
 
 #### Mô tả vấn đề
 - **Bối cảnh và nền tảng:** Trong hệ thống phân tán nhiều container/pod, lỗi có thể xảy ra ở tầng Kafka, Executor Spark, hoặc kết nối Cassandra mà không hiển thị rõ ở terminal client.
-- **Thách thức gặp phải:** Bản prototype cũ không lưu Spark event logs (dù có container `spark-history-server` nhưng app không cấu hình `spark.eventLog.enabled`), không có metrics thu thập tập trung.
+- **Thách thức gặp phải:** Nếu không bật `spark.eventLog.enabled` và không có hệ thống thu thập metrics tập trung, Spark History Server sẽ không có dữ liệu để phân tích stage/executor khi job chậm hoặc lỗi.
 - **Tác động đến hệ thống:** Khó xác định job chậm do stage nào (data skew, GC, hay network I/O) và không có số liệu khách quan cho báo cáo.
 
 #### Cách tiếp cận đã thử
@@ -192,7 +194,7 @@ Tài liệu tổng hợp đầy đủ **11 nhóm bài học kinh nghiệm** theo
 
 #### Mô tả vấn đề
 - **Bối cảnh và nền tảng:** Các container hiện đại như `apache/spark:3.5.1` chạy dưới user không phải root (`uid=185`), còn Superset và các hệ thống dữ liệu cần phân tách secret và tránh gán quyền quá rộng hoặc hardcode mật khẩu/đường dẫn cá nhân.
-- **Thách thức gặp phải:** Nếu không xử lý quyền thư mục `.ivy2` hoặc đường dẫn mount trên container non-root, `spark-submit --packages` sẽ lỗi permission denied khi tải Maven dependencies; ngoài ra `bigdata/` từng hardcode đường dẫn cá nhân và user `root`.
+- **Thách thức gặp phải:** Nếu không xử lý quyền thư mục `.ivy2` hoặc đường dẫn mount trên container non-root, `spark-submit --packages` sẽ lỗi permission denied khi tải Maven dependencies; đồng thời việc hardcode đường dẫn cá nhân hoặc chạy mặc định dưới user `root` gây rủi ro bảo mật khi triển khai cụm dùng chung.
 - **Tác động đến hệ thống:** Job Spark thất bại ngay lúc khởi chạy hoặc gây rủi ro bảo mật khi triển khai lên cụm dùng chung.
 
 #### Cách tiếp cận đã thử
@@ -211,7 +213,7 @@ Tài liệu tổng hợp đầy đủ **11 nhóm bài học kinh nghiệm** theo
 
 #### Mô tả vấn đề
 - **Bối cảnh và nền tảng:** Một hệ thống dữ liệu lớn phân tán phải tiếp tục hoạt động hoặc tự phục hồi khi một broker Kafka, một Spark worker, một node Cassandra hoặc một DataNode HDFS gặp sự cố.
-- **Thách thức gặp phải:** Cấu hình mặc định trong `bigdata/` chỉ chạy 1 node Cassandra (`RF=1`) và tắt toàn bộ cụm HDFS, nên chỉ cần 1 container dừng là toàn bộ hệ thống ngừng hoạt động và mất dữ liệu.
+- **Thách thức gặp phải:** Nếu chỉ chạy 1 node Cassandra (`RF=1`) hoặc thiếu nhân bản ở HDFS/Kafka, chỉ cần 1 container dừng là toàn bộ hệ thống ngừng hoạt động và mất dữ liệu.
 - **Tác động đến hệ thống:** Single Point of Failure (SPOF) ở tầng lưu trữ và không đáp ứng được bài kiểm thử fault-tolerance của môn học.
 
 #### Cách tiếp cận đã thử

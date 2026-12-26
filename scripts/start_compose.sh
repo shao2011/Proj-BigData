@@ -49,7 +49,7 @@ until docker exec lambda-hdfs-namenode hdfs dfsadmin -report >/dev/null 2>&1; do
   sleep 4
 done
 docker exec lambda-hdfs-namenode hdfs dfsadmin -safemode wait >/dev/null 2>&1 || true
-docker exec lambda-hdfs-namenode hdfs dfs -mkdir -p /data/accidents/bronze /data/accidents/silver /checkpoints /models || true
+docker exec lambda-hdfs-namenode hdfs dfs -mkdir -p /data/accidents/bronze/bulk /data/accidents/bronze/stream /data/accidents/silver /checkpoints /models || true
 
 echo "[start_compose] Creating Kafka topics..."
 docker exec lambda-kafka-1 kafka-topics --bootstrap-server kafka-1:9092 --create --if-not-exists \

@@ -1,5 +1,14 @@
 # Nhật ký Thay đổi Yêu cầu (Requirements Changelog)
 
+## `v1.7` — 2026-12-26
+- **Khắc phục dứt điểm lỗi `_spark_metadata` theo Phương án A (`ADR-009`):**
+  - Tách đường dẫn ghi Bronze trên HDFS thành `/data/accidents/bronze/bulk` (`csv_bulk_to_hdfs.py`) và `/data/accidents/bronze/stream` (`kafka_to_hdfs.py`) nhằm cô lập thư mục `_spark_metadata` của `FileStreamSink`.
+  - Bổ sung helper dùng chung `read_bronze_df` trong `spark_jobs/common/transformations.py` đọc an toàn cả hai nhánh (bỏ qua nhánh trống/chưa tồn tại, fallback đọc trực tiếp `bronze_path` nếu chưa tách), đẩy bộ lọc `year_month`, `event_date`, `state` xuống từng nhánh trước khi `unionByName(..., allowMissingColumns=True)`.
+  - Áp dụng `read_bronze_df` trong `batch_layer.py` và nhánh fallback của `train_severity_model.py`; đồng bộ `scripts/start_compose.sh`, `tests/fault_tolerance/test_compose_failover.sh` và các script benchmark `B2`, `B5`, `B6`.
+- **Chuẩn hóa & làm sạch tài liệu công khai trong `project/`:**
+  - Cập nhật `03-DETAILED-DATA-DESIGN.md`, bổ sung `ADR-009` vào `05-ADRS.md`, cập nhật `LESSONS_LEARNED.md`, `docs/benchmarks/README.md`, `SPARK_TECHNIQUES.md`, `06-BASELINE-AND-TUNING.md`.
+  - Dọn sạch ghi chú nội bộ và xóa `docs/HANDOVER_STEP3.md`.
+
 ## `v1.6` — 2026-12-25
 - **Chốt thiết kế chi tiết 13 biểu đồ (`FR-10`), sửa logic cảnh báo/bất thường (`FR-08`) và đồng bộ `ML-02`:**
   - **`FR-08` (logic backend):**
